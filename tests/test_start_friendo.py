@@ -20,7 +20,7 @@ class PortTests(unittest.TestCase):
             launcher.pull_sources()
             self.assertEqual([call.args[0] for call in run.call_args_list], [
                 ['runuser', '-u', 'alex', '--', 'git', '-C', str(repository), 'pull', '--ff-only']
-                for repository in [launcher.ROOT, launcher.ROOT.parent / 'proiect-de-curs-frontend']
+                for repository in [launcher.ROOT, launcher.ROOT.parent / 'friendo-fe']
             ])
 
     def test_dirty_frontend_prevents_pulling_either_repository(self):
