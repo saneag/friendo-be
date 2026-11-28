@@ -41,14 +41,28 @@ app.use(cookieParser());
 // on requests that change data, and it must be the frontend.
 app.use((req, res, next) => {
     const isSafeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    const origin = req.headers.origin;
+    const forwardedHost = req.headers['x-forwarded-host'];
+    const requestHost = (
+        Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost
+    )
+        ?.split(',')[0]
+        .trim() || req.headers.host;
+    let isSameHost = false;
+    try {
+        isSameHost = !!origin && new URL(origin).host === requestHost;
+    } catch {
+        isSameHost = false;
+    }
     if (
         !isSafeMethod &&
-        req.headers.origin &&
-        !allowedOrigins.includes(req.headers.origin)
+        origin &&
+        !allowedOrigins.includes(origin) &&
+        !isSameHost
     ) {
         res.status(403).json({
             message:
-                'This request was blocked for security reasons. Reload the page and try again.',
+                'This website address is not allowed to use the server. Please contact the site administrator.',
         });
         return;
     }
