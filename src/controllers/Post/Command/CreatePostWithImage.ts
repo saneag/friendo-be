@@ -11,7 +11,10 @@ import { preparePostContent } from '../../../utils/postContent';
 import { uploadExists } from '../../../utils/uploads';
 
 export class CreatePostWithImage implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const user = await prisma.user.findUnique({
                 where: { id: req.params.userId },
@@ -19,7 +22,7 @@ export class CreatePostWithImage implements ICommand {
 
             if (!user) {
                 res.status(401).json({
-                    message: 'Invalid credentials',
+                    message: 'Please sign in to continue.',
                 });
                 return;
             }
@@ -28,7 +31,8 @@ export class CreatePostWithImage implements ICommand {
 
             if (!title || !content || !image) {
                 res.status(400).json({
-                    message: 'Title, content and image are required.',
+                    message:
+                        'Enter a title and content and choose an image for your post.',
                 });
                 return;
             }
@@ -40,7 +44,9 @@ export class CreatePostWithImage implements ICommand {
                 !validPost({ title, image }) ||
                 !uploadExists(image, 'postImage')
             ) {
-                res.status(400).json({ message: 'Invalid post fields.' });
+                res.status(400).json({
+                    message: 'Check the post title and content and try again.',
+                });
                 return;
             }
             const postBuilder = new PostBuilder();
@@ -66,7 +72,7 @@ export class CreatePostWithImage implements ICommand {
             });
         } catch (error) {
             res.status(500).json({
-                message: 'Post creation failed.',
+                message: 'The post could not be created. Please try again.',
             });
         }
     }

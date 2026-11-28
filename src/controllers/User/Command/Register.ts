@@ -9,7 +9,10 @@ import { hashPassword } from '../../../utils/PasswordHashFacade';
 import { UserDestructuring } from '../../../utils/userDestructuring';
 
 export class Register implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const passwordHash = await hashPassword(req.body.password);
 
@@ -27,7 +30,9 @@ export class Register implements ICommand {
             res.status(201).json(UserDestructuring(user));
         } catch (error) {
             console.error(error as Error);
-            res.status(409).send('Conflict');
+            res.status(409).json({
+                message: 'An account with this email already exists.',
+            });
         }
     }
 }

@@ -9,7 +9,7 @@ export const deleteUpload =
     (folder: UploadFolder) => async (req: Request, res: Response) => {
         const fileName = String(req.params.fileName);
         if (path.basename(fileName) !== fileName) {
-            res.status(400).json({ message: 'Invalid file name.' });
+            res.status(400).json({ message: 'The file name is not valid.' });
             return;
         }
 
@@ -17,7 +17,7 @@ export const deleteUpload =
             const userId = String(req.params.userId);
             if (!(await canDeleteUpload(userId, folder, fileName))) {
                 res.status(403).json({
-                    message: 'You can only delete your own files.',
+                    message: 'You can only delete your own images.',
                 });
                 return;
             }
@@ -26,9 +26,13 @@ export const deleteUpload =
             res.json({ message: 'File deleted' });
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-                res.status(404).json({ message: 'File not found.' });
+                res.status(404).json({
+                    message: 'We could not find that file.',
+                });
                 return;
             }
-            res.status(500).json({ message: 'File could not be deleted.' });
+            res.status(500).json({
+                message: 'The file could not be deleted. Please try again.',
+            });
         }
     };

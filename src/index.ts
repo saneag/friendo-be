@@ -27,9 +27,13 @@ if (process.env.TRUST_PROXY) {
 // Images are loaded by the frontend from another origin, so they must stay embeddable.
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
-const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
-// Credentials (the auth cookies) are only ever shared with the frontend origin.
-app.use(cors({ origin: allowedOrigin, credentials: true }));
+// FRONTEND_ORIGIN may list several origins, separated by commas.
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+// Credentials (the auth cookies) are only ever shared with the frontend origins.
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
@@ -40,9 +44,12 @@ app.use((req, res, next) => {
     if (
         !isSafeMethod &&
         req.headers.origin &&
-        req.headers.origin !== allowedOrigin
+        !allowedOrigins.includes(req.headers.origin)
     ) {
-        res.status(403).json({ message: 'Forbidden origin' });
+        res.status(403).json({
+            message:
+                'This request was blocked for security reasons. Reload the page and try again.',
+        });
         return;
     }
     next();
@@ -61,6 +68,38 @@ app.use(
     })
 );
 app.use('/api/hf', userRoutes, postRoutes);
+
+// Upload and body-parsing errors would otherwise reach the user as an HTML error page.
+app.use(
+    (
+        error: { code?: string; status?: number; message?: string },
+        _req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction
+    ) => {
+        if (error.code === 'LIMIT_FILE_SIZE') {
+            res.status(413).json({
+                message: 'The image is too large. Choose one under 5 MB.',
+            });
+        } else if (error.message?.startsWith('Only JPEG')) {
+            res.status(400).json({ message: error.message });
+        } else if (error.code?.startsWith('LIMIT_')) {
+            res.status(400).json({
+                message: 'Choose a single image to upload.',
+            });
+        } else if (error.status && error.status < 500) {
+            res.status(error.status).json({
+                message:
+                    'The request could not be understood. Please try again.',
+            });
+        } else {
+            console.error(error);
+            res.status(500).json({
+                message: 'Something went wrong. Please try again.',
+            });
+        }
+    }
+);
 
 const start = async () => {
     for (const secretName of ['JWTSECRET', 'JWTREFRESHSECRET']) {

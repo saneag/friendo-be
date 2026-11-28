@@ -109,6 +109,8 @@ export async function getSidebar(req: Request, res: Response) {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: 'Sidebar could not be loaded.' });
+        res.status(500).json({
+            message: 'The sidebar could not be loaded. Please try again.',
+        });
     }
 }

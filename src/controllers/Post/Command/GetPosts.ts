@@ -5,7 +5,10 @@ import { ICommand } from '../../../interfaces/IPost/Command/ICommand';
 import { isUuid } from '../../../utils/validation';
 import { postInclude, postResponse } from '../../../utils/postResponse';
 export class GetPosts implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const requestedLimit = Number.parseInt(
                 String(req.query.limit || '10'),
@@ -89,7 +92,9 @@ export class GetPosts implements ICommand {
                 totalPostsNumber,
             });
         } catch {
-            res.status(500).json({ message: 'Posts could not be loaded.' });
+            res.status(500).json({
+                message: 'The posts could not be loaded. Please try again.',
+            });
         }
     }
 }

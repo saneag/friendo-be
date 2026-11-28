@@ -9,7 +9,10 @@ import { removeSession } from '../../../utils/sessions';
 import { isUuid } from '../../../utils/validation';
 
 export class Logout implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const refreshToken = readRefreshToken(req);
             if (refreshToken) {
@@ -19,7 +22,8 @@ export class Logout implements ICommand {
                         process.env.JWTREFRESHSECRET as string,
                         { algorithms: [JWT_ALGORITHM] }
                     ) as IDecodedJwt;
-                    if (isUuid(userId)) await removeSession(userId, refreshToken);
+                    if (isUuid(userId))
+                        await removeSession(userId, refreshToken);
                 } catch (error) {
                     // An invalid or expired token has no session left to revoke.
                     if (!(error instanceof jwt.JsonWebTokenError)) throw error;
@@ -31,7 +35,7 @@ export class Logout implements ICommand {
             });
         } catch (error) {
             res.status(500).json({
-                message: 'Internal server error',
+                message: 'You could not be signed out. Please try again.',
             });
         }
     }

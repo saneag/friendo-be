@@ -5,7 +5,10 @@ import { prisma } from '../../../db';
 import { ICommand } from '../../../interfaces/IUser/Command/ICommand';
 
 export class GetUsers implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const users = await prisma.user.findMany({
                 select: {
@@ -23,7 +26,7 @@ export class GetUsers implements ICommand {
             res.status(200).json({ users });
         } catch (error) {
             res.status(500).json({
-                message: 'Something went wrong',
+                message: 'Something went wrong. Please try again.',
             });
         }
     }

@@ -19,8 +19,13 @@ import { revokeAllSessions, rotateSession } from '../../../utils/sessions';
 import { isUuid } from '../../../utils/validation';
 
 export class RefreshAccessToken implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
-        const reject = (message = 'Invalid refresh token') => {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
+        const reject = (
+            message = 'Your session has expired. Please sign in again.'
+        ) => {
             clearAuthCookies(res);
             res.status(401).json({ message });
         };
@@ -73,11 +78,13 @@ export class RefreshAccessToken implements ICommand {
             res.status(200).json({ message: 'Access token refreshed' });
         } catch (error) {
             if (error instanceof jwt.JsonWebTokenError) {
-                reject('Invalid or expired refresh token');
+                reject('Your session has expired. Please sign in again.');
                 return;
             }
             console.error(error as Error);
-            res.status(500).send('Server error');
+            res.status(500).json({
+                message: 'Something went wrong. Please try again.',
+            });
         }
     }
 }

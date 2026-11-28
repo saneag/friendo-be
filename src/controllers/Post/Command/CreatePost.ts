@@ -10,7 +10,10 @@ import { validPost } from '../../../utils/validation';
 import { preparePostContent } from '../../../utils/postContent';
 
 export class CreatePost implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const user = await prisma.user.findUnique({
                 where: { id: req.params.userId },
@@ -18,7 +21,7 @@ export class CreatePost implements ICommand {
 
             if (!user) {
                 res.status(401).json({
-                    message: 'Invalid credentials',
+                    message: 'Please sign in to continue.',
                 });
                 return;
             }
@@ -27,7 +30,7 @@ export class CreatePost implements ICommand {
 
             if (!title || !content) {
                 res.status(400).json({
-                    message: 'Title and content are required.',
+                    message: 'Enter a title and content for your post.',
                 });
                 return;
             }
@@ -38,7 +41,9 @@ export class CreatePost implements ICommand {
                 storedContent === null ||
                 !validPost({ title, image: req.body.image })
             ) {
-                res.status(400).json({ message: 'Invalid post fields.' });
+                res.status(400).json({
+                    message: 'Check the post title and content and try again.',
+                });
                 return;
             }
             const postBuilder = new PostBuilder();
@@ -63,7 +68,7 @@ export class CreatePost implements ICommand {
             });
         } catch (error) {
             res.status(500).json({
-                message: 'Post creation failed.',
+                message: 'The post could not be created. Please try again.',
             });
         }
     }
