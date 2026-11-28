@@ -3,7 +3,10 @@ import { prisma } from '../../../db';
 import { creatorSelect } from '../../../utils/postResponse';
 import { IStrategy } from '../../../interfaces/IPost/Strategy/IStrategy';
 export class CommentStrategy implements IStrategy {
-    public async performAction(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async performAction(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const content = req.body.content;
             if (
@@ -12,7 +15,8 @@ export class CommentStrategy implements IStrategy {
                 content.trim().length > 500
             ) {
                 res.status(400).json({
-                    message: 'Comment must contain 1–500 characters.',
+                    message:
+                        'A comment must be between 1 and 500 characters long.',
                 });
                 return;
             }
@@ -20,7 +24,9 @@ export class CommentStrategy implements IStrategy {
                 where: { id: req.params.userId },
             });
             if (!user) {
-                res.status(401).json({ message: 'Invalid credentials.' });
+                res.status(401).json({
+                    message: 'Please sign in to continue.',
+                });
                 return;
             }
             const post = await prisma.post.findUnique({
@@ -28,7 +34,9 @@ export class CommentStrategy implements IStrategy {
                 select: { id: true },
             });
             if (!post) {
-                res.status(404).json({ message: 'Post not found.' });
+                res.status(404).json({
+                    message: 'We could not find that post.',
+                });
                 return;
             }
             const comment = await prisma.comment.create({
@@ -44,7 +52,9 @@ export class CommentStrategy implements IStrategy {
                 comment,
             });
         } catch {
-            res.status(500).json({ message: 'Comment addition failed.' });
+            res.status(500).json({
+                message: 'The comment could not be sent. Please try again.',
+            });
         }
     }
 }

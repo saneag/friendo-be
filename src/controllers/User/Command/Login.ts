@@ -9,14 +9,17 @@ import { signAccessToken, signRefreshToken } from '../../../utils/tokens';
 import { createSession } from '../../../utils/sessions';
 
 export class Login implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const { email, password } = req.body;
             const user = await prisma.user.findUnique({ where: { email } });
 
             if (!user) {
                 res.status(401).json({
-                    message: 'Invalid credentials',
+                    message: 'Incorrect email or password.',
                 });
                 return;
             }
@@ -28,7 +31,7 @@ export class Login implements ICommand {
 
             if (!isPasswordValid) {
                 res.status(401).json({
-                    message: 'Invalid credentials',
+                    message: 'Incorrect email or password.',
                 });
                 return;
             }
@@ -43,7 +46,9 @@ export class Login implements ICommand {
             res.status(200).json({ message: 'Login successful' });
         } catch (error) {
             console.error(error as Error);
-            res.status(500).send('Server error');
+            res.status(500).json({
+                message: 'Something went wrong. Please try again.',
+            });
         }
     }
 }

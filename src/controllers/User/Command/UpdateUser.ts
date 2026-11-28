@@ -10,7 +10,10 @@ import { UserBuilder } from '../Builder/UserBuilder';
 import { UserDestructuring } from '../../../utils/userDestructuring';
 
 export class UpdateUser implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const user = await prisma.user.findUnique({
                 where: { id: req.params.userId },
@@ -18,13 +21,15 @@ export class UpdateUser implements ICommand {
 
             if (!user) {
                 res.status(404).json({
-                    message: 'User not found',
+                    message: 'We could not find that user.',
                 });
                 return;
             }
 
             if (!validUserUpdate(req.body)) {
-                res.status(400).json({ message: 'Invalid profile fields.' });
+                res.status(400).json({
+                    message: 'Check your profile details and try again.',
+                });
                 return;
             }
 
@@ -36,7 +41,9 @@ export class UpdateUser implements ICommand {
                 avatarUrl !== user.avatarUrl &&
                 !uploadExists(avatarUrl, 'userAvatar')
             ) {
-                res.status(400).json({ message: 'Invalid profile fields.' });
+                res.status(400).json({
+                    message: 'Check your profile details and try again.',
+                });
                 return;
             }
             const userBuilder = new UserBuilder();
@@ -64,7 +71,9 @@ export class UpdateUser implements ICommand {
             });
         } catch (error) {
             console.error(error as Error);
-            res.status(500).send('Server error');
+            res.status(500).json({
+                message: 'Something went wrong. Please try again.',
+            });
         }
     }
 }

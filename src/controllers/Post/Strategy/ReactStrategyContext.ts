@@ -4,7 +4,10 @@ import { IStrategy } from '../../../interfaces/IPost/Strategy/IStrategy';
 import { prisma } from '../../../db';
 
 export class ReactStrategyContext {
-    public async performAction(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async performAction(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         const { reactionType } = req.params;
         let strategy: IStrategy;
 
@@ -19,7 +22,9 @@ export class ReactStrategyContext {
                 strategy = new strategies.comment();
                 break;
             default:
-                res.status(400).json({ message: 'Invalid reaction type.' });
+                res.status(400).json({
+                    message: 'That reaction is not supported.',
+                });
                 return;
         }
 
@@ -28,12 +33,16 @@ export class ReactStrategyContext {
                 where: { id: req.params.userId },
             });
             if (!user) {
-                res.status(401).json({ message: 'Invalid credentials.' });
+                res.status(401).json({
+                    message: 'Please sign in to continue.',
+                });
                 return;
             }
             await strategy.performAction(req, res);
         } catch (error) {
-            res.status(500).json({ message: 'Reaction failed.' });
+            res.status(500).json({
+                message: 'Your reaction could not be saved. Please try again.',
+            });
         }
     }
 }

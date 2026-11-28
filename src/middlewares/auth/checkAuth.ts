@@ -24,12 +24,14 @@ export default (req: Request, res: Response, next: NextFunction) => {
             next();
         } catch (err) {
             return res.status(403).json({
-                message: 'Access denied',
+                code: 'ACCESS_DENIED',
+                message: 'Please sign in to continue.',
             });
         }
     } else {
         return res.status(403).json({
-            message: 'Access denied',
+            code: 'ACCESS_DENIED',
+            message: 'Please sign in to continue.',
         });
     }
 };

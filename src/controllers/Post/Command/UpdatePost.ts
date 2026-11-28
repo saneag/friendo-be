@@ -7,13 +7,18 @@ import { preparePostContent } from '../../../utils/postContent';
 import { uploadExists } from '../../../utils/uploads';
 
 export class UpdatePost implements ICommand {
-    public async execute(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async execute(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         try {
             const user = await prisma.user.findUnique({
                 where: { id: req.params.userId },
             });
             if (!user) {
-                res.status(401).json({ message: 'Invalid credentials.' });
+                res.status(401).json({
+                    message: 'Please sign in to continue.',
+                });
                 return;
             }
 
@@ -30,7 +35,10 @@ export class UpdatePost implements ICommand {
             if (content !== undefined) {
                 const storedContent = preparePostContent(content);
                 if (storedContent === null) {
-                    res.status(400).json({ message: 'Invalid post fields.' });
+                    res.status(400).json({
+                        message:
+                            'Check the post title and content and try again.',
+                    });
                     return;
                 }
                 updates.content = storedContent;
@@ -38,7 +46,9 @@ export class UpdatePost implements ICommand {
             if (image !== undefined) updates.image = image;
 
             if (!validPost(updates, true)) {
-                res.status(400).json({ message: 'Invalid post fields.' });
+                res.status(400).json({
+                    message: 'Check the post title and content and try again.',
+                });
                 return;
             }
 
@@ -52,7 +62,10 @@ export class UpdatePost implements ICommand {
                     current?.image !== updates.image &&
                     !uploadExists(updates.image, 'postImage')
                 ) {
-                    res.status(400).json({ message: 'Invalid post fields.' });
+                    res.status(400).json({
+                        message:
+                            'Check the post title and content and try again.',
+                    });
                     return;
                 }
             }
@@ -63,14 +76,18 @@ export class UpdatePost implements ICommand {
             });
 
             if (!post.count) {
-                res.status(404).json({ message: 'Post not found.' });
+                res.status(404).json({
+                    message: 'We could not find that post.',
+                });
                 return;
             }
 
             res.status(200).json({ message: 'Post updated successfully.' });
         } catch (error) {
             console.error(error);
-            res.status(500).json({ message: 'Post update failed.' });
+            res.status(500).json({
+                message: 'The post could not be saved. Please try again.',
+            });
         }
     }
 }

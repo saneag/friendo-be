@@ -17,7 +17,7 @@ const postRoutes = express.Router();
 postRoutes.param('postId', (_req, res, next, postId) =>
     isUuid(postId)
         ? next()
-        : res.status(404).json({ message: 'Post not found.' })
+        : res.status(404).json({ message: 'We could not find that post.' })
 );
 
 const upload = multerInstance.init('postImage').getMulterUpload();
@@ -55,7 +55,7 @@ postRoutes.post(
     verifyImageSignature,
     (req: any, res) => {
         if (!req.file) {
-            res.status(400).json({ message: 'An image file is required.' });
+            res.status(400).json({ message: 'Choose an image to upload.' });
             return;
         }
         res.json({

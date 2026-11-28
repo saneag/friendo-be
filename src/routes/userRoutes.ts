@@ -66,7 +66,9 @@ userRoutes.post(
     verifyImageSignature,
     (req: any, res) => {
         if (!req.file) {
-            res.status(400).json({ message: 'An avatar image is required.' });
+            res.status(400).json({
+                message: 'Choose an image to use as your avatar.',
+            });
             return;
         }
         res.json({

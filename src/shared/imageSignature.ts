@@ -52,7 +52,9 @@ export function verifyImageSignature(
 
     if (!valid) {
         fs.rm(file.path, { force: true }, () => {
-            res.status(400).json({ message: 'The file is not a valid image.' });
+            res.status(400).json({
+                message: 'That file is not a valid image.',
+            });
         });
         return;
     }

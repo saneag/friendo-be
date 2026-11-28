@@ -14,7 +14,10 @@ const createLimiter = (limit: number, skipSuccessfulRequests = false) =>
         skipSuccessfulRequests,
         standardHeaders: 'draft-7',
         legacyHeaders: false,
-        message: { message: 'Too many requests, please try again later.' },
+        message: {
+            message:
+                'Too many attempts. Please wait a few minutes and try again.',
+        },
     });
 
 // Only failed logins count, so normal use is never throttled but guessing is.
