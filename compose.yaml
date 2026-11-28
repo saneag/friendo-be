@@ -34,6 +34,9 @@ services:
     build:
       context: .
       target: runtime
+      args:
+        GIT_COMMIT: ${BACKEND_GIT_COMMIT:-unknown}
+        BUILT_AT: ${BUILT_AT:-}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${BACKEND_PORT:-5001}:5000"
@@ -56,6 +59,8 @@ services:
       context: ../proiect-de-curs-frontend
       args:
         VITE_API_URL: /api/hf
+        GIT_COMMIT: ${FRONTEND_GIT_COMMIT:-unknown}
+        BUILT_AT: ${BUILT_AT:-}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5000}:80"
