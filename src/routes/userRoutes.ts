@@ -4,6 +4,7 @@ import UserController from '../controllers/User/UserController';
 
 import multerInstance from '../shared/multerInstance';
 import { verifyImageSignature } from '../shared/imageSignature';
+import { reencodeImage } from '../shared/reencodeImage';
 import { deleteUpload } from '../shared/deleteUpload';
 import { getVersion } from '../utils/version';
 import {
@@ -64,6 +65,7 @@ userRoutes.post(
     uploadLimiter,
     upload.single('avatar'),
     verifyImageSignature,
+    reencodeImage,
     (req: any, res) => {
         if (!req.file) {
             res.status(400).json({

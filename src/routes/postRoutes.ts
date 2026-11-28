@@ -2,6 +2,7 @@ import express from 'express';
 
 import multerInstance from '../shared/multerInstance';
 import { verifyImageSignature } from '../shared/imageSignature';
+import { reencodeImage } from '../shared/reencodeImage';
 import { deleteUpload } from '../shared/deleteUpload';
 import { uploadLimiter } from '../shared/rateLimiters';
 
@@ -53,6 +54,7 @@ postRoutes.post(
     uploadLimiter,
     upload.single('postImage'),
     verifyImageSignature,
+    reencodeImage,
     (req: any, res) => {
         if (!req.file) {
             res.status(400).json({ message: 'Choose an image to upload.' });

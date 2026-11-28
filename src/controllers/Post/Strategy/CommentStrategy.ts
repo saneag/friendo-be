@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../../../db';
 import { creatorSelect } from '../../../utils/postResponse';
+import { isPlainText } from '../../../utils/validation';
 import { IStrategy } from '../../../interfaces/IPost/Strategy/IStrategy';
 export class CommentStrategy implements IStrategy {
     public async performAction(
@@ -12,11 +13,12 @@ export class CommentStrategy implements IStrategy {
             if (
                 typeof content !== 'string' ||
                 content.trim().length < 1 ||
-                content.trim().length > 500
+                content.trim().length > 500 ||
+                !isPlainText(content)
             ) {
                 res.status(400).json({
                     message:
-                        'A comment must be between 1 and 500 characters long.',
+                        'A comment must be between 1 and 500 characters long and cannot contain HTML code.',
                 });
                 return;
             }
