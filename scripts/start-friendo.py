@@ -17,7 +17,7 @@ TUNNEL_UNIT = 'friendo-tunnel.service'
 
 
 def pull_sources():
-    repositories = [ROOT, ROOT.parent / 'proiect-de-curs-frontend']
+    repositories = [ROOT, ROOT.parent / 'friendo-fe']
     commands = []
     for repository in repositories:
         command = ['git', '-C', str(repository)]

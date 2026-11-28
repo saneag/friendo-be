@@ -2,7 +2,7 @@
 
 The Express and TypeScript backend for Friendo, a course project social media application. It provides registration and login, user profiles, a searchable post feed, image uploads, comments, and like/dislike reactions.
 
-The API now uses **PostgreSQL through Prisma instead of MongoDB**. Deploy it with the matching [Vite frontend](https://github.com/saneag/proiect-de-curs-frontend): API records and frontend state use `id` instead of `_id`.
+The API now uses **PostgreSQL through Prisma instead of MongoDB**. Deploy it with the matching [Vite frontend](https://github.com/saneag/friendo-fe): API records and frontend state use `id` instead of `_id`.
 
 ## Contents
 
@@ -35,9 +35,9 @@ API routes start with `/api/hf`; images are served under `/uploads`. See [the Po
 Use Node.js 24, npm, and PostgreSQL 17 for consistency with the Docker deployment. Keep the repositories in sibling directories:
 
 ```text
-proiect-de-curs/
-  proiect-de-curs-backend/
-  proiect-de-curs-frontend/
+friendo/
+  friendo-be/
+  friendo-fe/
 ```
 
 Create a database and role. On Ubuntu with PostgreSQL installed:
@@ -139,11 +139,11 @@ For an existing installation, back up the database and uploads and stop applicat
 For a new installation:
 
 ```bash
-mkdir -p ~/proiect-de-curs
-cd ~/proiect-de-curs
-git clone https://github.com/saneag/proiect-de-curs-backend.git
-git clone https://github.com/saneag/proiect-de-curs-frontend.git
-cd proiect-de-curs-backend
+mkdir -p ~/friendo
+cd ~/friendo
+git clone https://github.com/saneag/friendo-be.git
+git clone https://github.com/saneag/friendo-fe.git
+cd friendo-be
 sudo docker --version
 sudo docker compose version
 cp .env.example .env
@@ -186,7 +186,7 @@ For a new empty installation, continue to startup. To retain MongoDB records, tr
 ### 4. Start manually, including after a reboot
 
 ```bash
-cd ~/proiect-de-curs/proiect-de-curs-backend
+cd ~/friendo/friendo-be
 bash scripts/start-friendo.sh
 ```
 
@@ -214,7 +214,7 @@ Create an optional shortcut to run from any directory:
 mkdir -p ~/bin
 cat > ~/bin/start-friendo <<'EOF'
 #!/usr/bin/env bash
-exec bash "$HOME/proiect-de-curs/proiect-de-curs-backend/scripts/start-friendo.sh" "$@"
+exec bash "$HOME/friendo/friendo-be/scripts/start-friendo.sh" "$@"
 EOF
 chmod +x ~/bin/start-friendo
 ~/bin/start-friendo

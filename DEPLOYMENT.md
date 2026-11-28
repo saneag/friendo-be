@@ -12,12 +12,12 @@ pulling the new Compose file. Preserve `.env`, the Compose project name and old 
 for rollback. Do not delete volumes when stopping containers.
 
 ```bash
-cd /YOUR/APPS/proiect-de-curs-backend
+cd /YOUR/APPS/friendo-be
 sudo docker compose stop
 git pull --ff-only
-cd ../proiect-de-curs-frontend
+cd ../friendo-fe
 git pull --ff-only
-cd ../proiect-de-curs-backend
+cd ../friendo-be
 sudo docker --version
 sudo docker compose version
 ```
@@ -53,7 +53,7 @@ without them it shows `unknown`:
 
 ```bash
 export BACKEND_GIT_COMMIT=$(git rev-parse --short HEAD)
-export FRONTEND_GIT_COMMIT=$(git -C ../proiect-de-curs-frontend rev-parse --short HEAD)
+export FRONTEND_GIT_COMMIT=$(git -C ../friendo-fe rev-parse --short HEAD)
 export BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ```
 
@@ -128,7 +128,7 @@ the earlier shortcut from your normal SSH account:
 mkdir -p ~/bin
 cat > ~/bin/start-friendo <<'EOF'
 #!/usr/bin/env bash
-exec bash "$HOME/proiect-de-curs/proiect-de-curs-backend/scripts/start-friendo.sh" "$@"
+exec bash "$HOME/friendo/friendo-be/scripts/start-friendo.sh" "$@"
 EOF
 chmod +x ~/bin/start-friendo
 ~/bin/start-friendo
@@ -141,7 +141,7 @@ To use exactly the same logic automatically on every Ubuntu boot, run the follow
 from the backend directory (the generated service records its absolute path):
 
 ```bash
-cd ~/proiect-de-curs/proiect-de-curs-backend
+cd ~/friendo/friendo-be
 sudo tee /etc/systemd/system/friendo.service >/dev/null <<EOF
 [Unit]
 Description=Start Friendo with automatic port selection
@@ -233,7 +233,7 @@ npm ci
 npm test
 npm run test:backup
 npm run test:backup:integration
-cd ../proiect-de-curs-frontend
+cd ../friendo-fe
 npm ci
 npm test
 npm run build
