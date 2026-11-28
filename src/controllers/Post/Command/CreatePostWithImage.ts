@@ -5,6 +5,7 @@ import { prisma } from '../../../db';
 import { ICommand } from '../../../interfaces/IPost/Command/ICommand';
 
 import { PostBuilder } from '../Builder/PostBuilder';
+import { postInclude, postResponse } from '../../../utils/postResponse';
 import { validPost } from '../../../utils/validation';
 import { preparePostContent } from '../../../utils/postContent';
 import { uploadExists } from '../../../utils/uploads';
@@ -51,15 +52,17 @@ export class CreatePostWithImage implements ICommand {
                 .setImage(image);
 
             const { creator: _creator, ...data } = post.buildPostWithImages();
-            await prisma.post.create({
+            const created = await prisma.post.create({
                 data: {
                     ...data,
                     creatorId: user.id,
                 },
+                include: postInclude,
             });
 
             res.status(201).json({
                 message: 'Post created successfully.',
+                post: postResponse(created),
             });
         } catch (error) {
             res.status(500).json({
