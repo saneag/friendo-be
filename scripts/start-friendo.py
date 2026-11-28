@@ -141,8 +141,8 @@ def main():
     subprocess.run(['docker', 'compose', 'ps'], env=env, check=True)
     print(f'Frontend: http://127.0.0.1:{frontend}/')
     print(f'Backend:  http://127.0.0.1:{backend}/api/hf/user (403 without a token is expected)')
-    print(f'Cloudflare Tunnel origin: http://127.0.0.1:{frontend}')
-    start_tunnel(frontend)
+    print(f'Cloudflare Tunnel origin: http://127.0.0.1:{frontend} -> https://friendo.sanea.dev')
+    # start_tunnel(frontend)  # Temporary quick tunnel; replaced by the named tunnel.
     print('Use this script again to select ports; existing containers retain their ports across reboots.')
 
 
