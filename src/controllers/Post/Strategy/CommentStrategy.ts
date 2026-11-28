@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../../../db';
+import { creatorSelect } from '../../../utils/postResponse';
 import { IStrategy } from '../../../interfaces/IPost/Strategy/IStrategy';
 export class CommentStrategy implements IStrategy {
     public async performAction(req: Request<Record<string, string>>, res: Response): Promise<void> {
@@ -30,14 +31,18 @@ export class CommentStrategy implements IStrategy {
                 res.status(404).json({ message: 'Post not found.' });
                 return;
             }
-            await prisma.comment.create({
+            const comment = await prisma.comment.create({
                 data: {
                     postId: post.id,
                     creatorId: user.id,
                     content: content.trim(),
                 },
+                include: { creator: { select: creatorSelect } },
             });
-            res.status(200).json({ message: 'Comment added successfully.' });
+            res.status(200).json({
+                message: 'Comment added successfully.',
+                comment,
+            });
         } catch {
             res.status(500).json({ message: 'Comment addition failed.' });
         }
