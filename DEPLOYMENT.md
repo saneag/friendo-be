@@ -48,9 +48,18 @@ containers and old `mongodb` container if present, preserving all volumes. Uploa
 `backups/postgresql/data.json` separately: it is intentionally not in Git. Transfer
 existing uploads separately, preserving their paths in `/srv/hdd/project-images/friendo` (the `UPLOADS_HOST_DIR` default), which the API mounts at `/uploads`.
 
+The `/version` page shows the commit of each side. Export the commits before building;
+without them it shows `unknown`:
+
+```bash
+export BACKEND_GIT_COMMIT=$(git rev-parse --short HEAD)
+export FRONTEND_GIT_COMMIT=$(git -C ../proiect-de-curs-frontend rev-parse --short HEAD)
+export BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+```
+
 ```bash
 sudo docker compose config --quiet
-sudo docker compose build migrate api frontend
+sudo --preserve-env=BACKEND_GIT_COMMIT,FRONTEND_GIT_COMMIT,BUILT_AT docker compose build migrate api frontend
 sudo docker compose up -d postgres
 sudo docker compose run --rm migrate
 ```
