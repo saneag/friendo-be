@@ -7,4 +7,6 @@ export interface IUserController {
     logout(req: Request<Record<string, string>>, res: Response): Promise<void>;
     getUser(req: Request<Record<string, string>>, res: Response): Promise<void>;
     updateUser(req: Request<Record<string, string>>, res: Response): Promise<void>;
+    forgotPassword(req: Request<Record<string, string>>, res: Response): Promise<void>;
+    resetPassword(req: Request<Record<string, string>>, res: Response): Promise<void>;
 }

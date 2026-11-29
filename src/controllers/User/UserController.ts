@@ -19,6 +19,8 @@ export class UserController implements IUserController {
     private getUserByIdCommand: ICommand;
     private getUsersCommand: ICommand;
     private updateUserCommand: ICommand;
+    private forgotPasswordCommand: ICommand;
+    private resetPasswordCommand: ICommand;
 
     private constructor() {
         this.loginCommand = new userCommands.login();
@@ -29,6 +31,8 @@ export class UserController implements IUserController {
         this.getUserByIdCommand = new userCommands.getUserById();
         this.getUsersCommand = new userCommands.getUsers();
         this.updateUserCommand = new userCommands.updateUser();
+        this.forgotPasswordCommand = new userCommands.forgotPassword();
+        this.resetPasswordCommand = new userCommands.resetPassword();
     }
 
     static getInstance() {
@@ -69,6 +73,14 @@ export class UserController implements IUserController {
 
     public async updateUser(req: Request<Record<string, string>>, res: Response): Promise<void> {
         await this.updateUserCommand.execute(req, res);
+    }
+
+    public async forgotPassword(req: Request<Record<string, string>>, res: Response): Promise<void> {
+        await this.forgotPasswordCommand.execute(req, res);
+    }
+
+    public async resetPassword(req: Request<Record<string, string>>, res: Response): Promise<void> {
+        await this.resetPasswordCommand.execute(req, res);
     }
 
     public async getAllUsers(req: Request<Record<string, string>>, res: Response): Promise<void> {

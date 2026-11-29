@@ -32,9 +32,14 @@
         "helmet": "^8.3.0",
         "jsonwebtoken": "^9.0.3",
         "multer": "^2.5.0",
+        "nodemailer": "^10.6.1",
         "nodemon": "^3.1.14",
         "sanitize-html": "^2.18.2",
         "sharp": "^0.35.5"
+    },
+    "overrides": {
+        "effect": "^3.22.5",
+        "minimatch": "^11.0.9"
     },
     "devDependencies": {
         "@types/bcrypt": "^6.0.0",
@@ -44,10 +49,17 @@
         "@types/jsonwebtoken": "^9.0.10",
         "@types/multer": "^2.3.0",
         "@types/node": "^26.6.11",
+        "@types/nodemailer": "^8.0.2",
         "@types/sanitize-html": "^2.16.2",
         "embedded-postgres": "^18.7.0-beta.19",
         "prisma": "^7.10.1",
         "ts-node": "^10.9.2",
         "typescript": "~5.9"
+    },
+    "allowScripts": {
+        "@embedded-postgres/windows-x64@18.7.0-beta.19": true,
+        "@prisma/engines@7.10.1": true,
+        "bcrypt@6.0.0": true,
+        "prisma@7.10.1": true
     }
 }

@@ -9,6 +9,26 @@ export const loginValidation = [
     ),
 ];
 
+export const forgotPasswordValidation = [
+    body('email', 'Enter a valid email address.').isEmail(),
+];
+
+export const resetPasswordValidation = [
+    body('token', 'This reset link is invalid.')
+        .isString()
+        .matches(/^[0-9a-f]{64}$/),
+    body(
+        'password',
+        'Your password must contain at least 6 characters.'
+    ).isLength({
+        min: 6,
+    }),
+    body('password', 'Your password is too long.').custom(
+        (value: unknown) =>
+            typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= 72
+    ),
+];
+
 export const registerValidation = [
     body('email', 'Enter a valid email address.').isEmail(),
     body(
