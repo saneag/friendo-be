@@ -81,6 +81,7 @@ class PortTests(unittest.TestCase):
                 patch.object(launcher.Path, 'is_file', return_value=True), \
                 patch.object(launcher.os, 'chdir'), \
                 patch.object(launcher, 'pull_sources'), \
+                patch.object(launcher, 'short_commit', return_value='abc1234'), \
                 patch.object(launcher, 'docker_reserved_ports', return_value={5000}), \
                 patch.object(launcher, 'find_pair', return_value=(5001, 5002)) as select, \
                 patch.object(launcher, 'start_tunnel') as tunnel, \
@@ -93,6 +94,10 @@ class PortTests(unittest.TestCase):
                 commands.index(['docker', 'compose', 'stop', 'frontend', 'api']),
             )
             select.assert_called_once_with(5000, {5000})
+            build = next(call for call in run.call_args_list if call.args[0][:3] == ['docker', 'compose', 'build'])
+            self.assertEqual(build.kwargs['env']['GIT_COMMIT'], 'abc1234')
+            self.assertEqual(build.kwargs['env']['FRONTEND_GIT_COMMIT'], 'abc1234')
+            self.assertRegex(build.kwargs['env']['BUILT_AT'], r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
             up = next(call for call in run.call_args_list if call.args[0] == ['docker', 'compose', 'up', '-d'])
             self.assertEqual(up.kwargs['env']['FRONTEND_PORT'], '5001')
             self.assertEqual(up.kwargs['env']['BACKEND_PORT'], '5002')
@@ -104,6 +109,7 @@ class PortTests(unittest.TestCase):
                 patch.object(launcher.Path, 'is_file', return_value=True), \
                 patch.object(launcher.os, 'chdir'), \
                 patch.object(launcher, 'pull_sources'), \
+                patch.object(launcher, 'short_commit', return_value='abc1234'), \
                 patch.object(launcher, 'start_tunnel') as tunnel, \
                 patch.object(launcher.subprocess, 'run', side_effect=[
                     None, launcher.subprocess.CalledProcessError(1, build),

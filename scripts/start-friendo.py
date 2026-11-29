@@ -16,14 +16,27 @@ ROOT = Path(__file__).resolve().parent.parent
 TUNNEL_UNIT = 'friendo-tunnel.service'
 
 
+def git_command(repository):
+    command = ['git', '-C', str(repository)]
+    owner = repository.stat().st_uid
+    if os.geteuid() == 0 and owner != 0:
+        command = ['runuser', '-u', pwd.getpwuid(owner).pw_name, '--', *command]
+    return command
+
+
+def short_commit(repository):
+    try:
+        return subprocess.check_output(
+            [*git_command(repository), 'rev-parse', '--short', 'HEAD'], text=True).strip() or 'unknown'
+    except (OSError, subprocess.CalledProcessError):
+        return 'unknown'
+
+
 def pull_sources():
     repositories = [ROOT, ROOT.parent / 'friendo-fe']
     commands = []
     for repository in repositories:
-        command = ['git', '-C', str(repository)]
-        owner = repository.stat().st_uid
-        if os.geteuid() == 0 and owner != 0:
-            command = ['runuser', '-u', pwd.getpwuid(owner).pw_name, '--', *command]
+        command = git_command(repository)
         dirty = subprocess.check_output(
             [*command, 'status', '--porcelain', '--untracked-files=no'], text=True)
         if dirty.strip():
@@ -130,7 +143,15 @@ def main():
     pull_sources()
     # Validate and build before stopping the current application.
     subprocess.run(['docker', 'compose', 'config', '--quiet'], check=True)
-    subprocess.run(['docker', 'compose', 'build', 'migrate', 'api', 'frontend'], check=True)
+    backend_commit = short_commit(ROOT)
+    build_env = {
+        **os.environ,
+        'GIT_COMMIT': backend_commit,
+        'BACKEND_GIT_COMMIT': backend_commit,
+        'FRONTEND_GIT_COMMIT': short_commit(ROOT.parent / 'friendo-fe'),
+        'BUILT_AT': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+    }
+    subprocess.run(['docker', 'compose', 'build', 'migrate', 'api', 'frontend'], env=build_env, check=True)
     subprocess.run(['docker', 'compose', 'stop', 'frontend', 'api'], check=True)
     frontend, backend = find_pair(args.base, docker_reserved_ports())
     env = {**os.environ, 'FRONTEND_PORT': str(frontend), 'BACKEND_PORT': str(backend)}
