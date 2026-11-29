@@ -28,6 +28,10 @@ export const loginLimiter = createLimiter(
 export const registerLimiter = createLimiter(
     limitFromEnv('REGISTER_RATE_LIMIT', 20)
 );
+// Every request counts, so the mailbox of a victim cannot be flooded and tokens cannot be guessed.
+export const passwordResetLimiter = createLimiter(
+    limitFromEnv('PASSWORD_RESET_RATE_LIMIT', 10)
+);
 export const refreshLimiter = createLimiter(
     limitFromEnv('REFRESH_RATE_LIMIT', 100)
 );

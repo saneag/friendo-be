@@ -9,6 +9,7 @@ import { deleteUpload } from '../shared/deleteUpload';
 import { getVersion } from '../utils/version';
 import {
     loginLimiter,
+    passwordResetLimiter,
     refreshLimiter,
     registerLimiter,
     uploadLimiter,
@@ -16,8 +17,10 @@ import {
 
 import {
     checkAuth,
+    forgotPasswordValidation,
     loginValidation,
     registerValidation,
+    resetPasswordValidation,
     validateErrors,
 } from '../middlewares';
 
@@ -54,6 +57,20 @@ userRoutes.post(
     UserController.login.bind(UserController)
 );
 userRoutes.post('/user/logout', UserController.logout.bind(UserController));
+userRoutes.post(
+    '/user/forgotPassword',
+    passwordResetLimiter,
+    forgotPasswordValidation,
+    validateErrors,
+    UserController.forgotPassword.bind(UserController)
+);
+userRoutes.post(
+    '/user/resetPassword',
+    passwordResetLimiter,
+    resetPasswordValidation,
+    validateErrors,
+    UserController.resetPassword.bind(UserController)
+);
 userRoutes.post(
     '/user/refreshAccessToken',
     refreshLimiter,

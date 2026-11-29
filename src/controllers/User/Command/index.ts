@@ -6,6 +6,8 @@ import { GetUser } from './GetUser';
 import { GetUserById } from './GetUserById';
 import { GetUsers } from './GetUsers';
 import { UpdateUser } from './UpdateUser';
+import { ForgotPassword } from './ForgotPassword';
+import { ResetPassword } from './ResetPassword';
 
 export const userCommands = {
     login: Login,
@@ -16,4 +18,6 @@ export const userCommands = {
     getUserById: GetUserById,
     getUsers: GetUsers,
     updateUser: UpdateUser,
+    forgotPassword: ForgotPassword,
+    resetPassword: ResetPassword,
 };
