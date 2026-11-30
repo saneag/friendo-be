@@ -71,6 +71,9 @@ app.use((req, res, next) => {
 app.use(
     '/uploads',
     express.static(uploadsRoot, {
+        // Uploaded names contain a random UUID, so a file's content never changes.
+        maxAge: '1y',
+        immutable: true,
         setHeaders: (res) => {
             // Uploads must never run as a page, even if a file is not a real image.
             res.setHeader(
