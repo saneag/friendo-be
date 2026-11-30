@@ -106,6 +106,9 @@ Keep `.env` private and out of Git. The launcher selects available host ports fo
 | `npm run prisma:validate` | Validate the Prisma schema. |
 | `npm run prisma:generate` | Generate and compile Prisma Client for import/test use. |
 | `npm run db:migrate` | Apply committed migrations to the configured database. |
+| `npm run user:delete -- <email>` | Delete a user: hides them, their posts, comments and reactions, and signs them out. Needs `npm run build` first. |
+| `npm run user:restore -- <email>` | Bring a deleted user back with everything they wrote. |
+| `npm run user:purge -- [days]` | Permanently remove users deleted more than `days` ago (default 30), with their posts and comments. |
 | `npm test` | Build and run API integration tests against temporary PostgreSQL. |
 | `npm run test:backup` | Test backup conversion. |
 | `npm run test:backup:integration` | Test migrations and atomic imports against temporary PostgreSQL. |

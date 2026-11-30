@@ -11,10 +11,15 @@ export const creatorSelect = {
 export const postInclude = {
     creator: { select: creatorSelect },
     comments: {
+        // Nested relations skip the client-level filter, so deleted authors are excluded here.
+        where: { creator: { deletedAt: null } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: { creator: { select: creatorSelect } },
     },
-    reactions: { orderBy: { id: 'asc' } },
+    reactions: {
+        where: { user: { deletedAt: null } },
+        orderBy: { id: 'asc' },
+    },
 } satisfies Prisma.PostInclude;
 type PostWithRelations = Prisma.PostGetPayload<{ include: typeof postInclude }>;
 export function postResponse(post: PostWithRelations) {

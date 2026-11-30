@@ -28,6 +28,8 @@ model User {
   avatarUrl    String   @default("") @db.VarChar(255)
   description  String   @default("") @db.VarChar(300)
   role         Role     @default(user)
+  // Set when the account is deleted; the API hides the user and everything they wrote.
+  deletedAt    DateTime? @db.Timestamptz(3)
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
   sessions     Session[]
@@ -49,7 +51,7 @@ model Post {
   content   String
   image     String   @default("") @db.VarChar(255)
   creatorId String @db.Uuid
-  creator   User     @relation(fields: [creatorId], references: [id])
+  creator   User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   comments  Comment[]
@@ -65,7 +67,7 @@ model Comment {
   postId    String @db.Uuid
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   creatorId String @db.Uuid
-  creator   User     @relation(fields: [creatorId], references: [id])
+  creator   User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   content   String   @db.VarChar(500)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)

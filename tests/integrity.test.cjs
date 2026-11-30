@@ -10,6 +10,7 @@ const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { PrismaClient } = require('../build/generated/prisma/client.js');
 const { PrismaPg } = require('@prisma/adapter-pg');
+const sharp = require('sharp');
 
 let postgres;
 let databaseDir;
@@ -19,6 +20,8 @@ let origin;
 let tokens;
 let otherTokens;
 let postId;
+let png;
+let largePng;
 let output = '';
 const alice = { firstName: 'Alice', lastName: 'Tester', email: 'alice@example.com', password: 'TestPassword123!' };
 const bob = { ...alice, firstName: 'Bobby', email: 'bob@example.com' };
@@ -50,6 +53,11 @@ async function request(method, route, body, accessToken) {
 }
 
 before(async () => {
+    // Uploads are decoded and re-encoded, so the fixtures must be real images.
+    png = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#336699' } }).png().toBuffer();
+    // Random noise does not compress, which keeps this image above 1 MB.
+    largePng = await sharp(randomBytes(700 * 700 * 3), { raw: { width: 700, height: 700, channels: 3 } }).png().toBuffer();
+    assert(largePng.length > 1_000_000);
     // A fresh temporary database; this never connects to the deployment database.
     const { default: EmbeddedPostgres } = await import('embedded-postgres');
     const dbSocket = net.createServer();
@@ -185,7 +193,6 @@ test('reactions and comments use the authenticated identity', async () => {
 });
 
 test('avatar upload, profile update, image retrieval, and deletion work', async () => {
-    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGq0AAAAASUVORK5CYII=', 'base64');
     const form = new FormData();
     form.set('avatar', new Blob([png], { type: 'image/png' }), 'avatar.png');
     const upload = await request('POST', '/user/userAvatar', form, tokens.accessToken);
@@ -193,7 +200,10 @@ test('avatar upload, profile update, image retrieval, and deletion work', async 
     assert.match(upload.data.url, /^uploads\/userAvatar\/.*\.png$/);
     const image = await fetch(origin + '/' + upload.data.url);
     assert.equal(image.status, 200);
-    assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
+    // The server stores a re-encoded copy, so compare the decoded picture rather than the bytes.
+    const served = Buffer.from(await image.arrayBuffer());
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.deepEqual(await sharp(served).raw().toBuffer(), await sharp(png).raw().toBuffer());
     assert.match(image.headers.get('content-security-policy'), /sandbox/);
     const updated = await request('PATCH', '/user/updateUser', { ...alice, avatarUrl: upload.data.url, description: 'Updated biography' }, tokens.accessToken);
     assert.equal(updated.status, 200);
@@ -204,9 +214,8 @@ test('avatar upload, profile update, image retrieval, and deletion work', async 
 });
 
 test('post images upload and can be attached and removed', async () => {
-    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGq0AAAAASUVORK5CYII=', 'base64');
     const form = new FormData();
-    form.set('postImage', new Blob([Buffer.concat([png, Buffer.alloc(1_100_000)])], { type: 'image/png' }), 'post.png');
+    form.set('postImage', new Blob([largePng], { type: 'image/png' }), 'post.png');
     const upload = await request('POST', '/post/postImage', form, tokens.accessToken);
     assert.equal(upload.status, 200);
     assert.equal((await request('POST', '/create-post-with-image', { title: 'Image post', content: '<p>Photo</p>', image: upload.data.url }, tokens.accessToken)).status, 201);
@@ -287,7 +296,6 @@ test('delete removes a post and logout revokes the refresh token', async () => {
     assert.equal((await request('POST', '/user/refreshAccessToken', { refreshToken: tokens.refreshToken })).status, 401);
 });
 
-const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGq0AAAAASUVORK5CYII=', 'base64');
 const upload = async (route, field, buffer, type, accessToken) => {
     const form = new FormData();
     form.set(field, new Blob([buffer], { type }), 'file.png');
@@ -330,8 +338,8 @@ test('post fields with the wrong type, size or origin are rejected', async () =>
 
 test('uploads must be real images and can only be deleted by their owner', async () => {
     assert.equal((await upload('/post/postImage', 'postImage', Buffer.from('<html><script>alert(1)</script></html>'), 'image/png', tokens.accessToken)).status, 400);
-    assert.equal((await upload('/post/postImage', 'postImage', pngBytes, 'image/jpeg', tokens.accessToken)).status, 400);
-    const mine = await upload('/post/postImage', 'postImage', pngBytes, 'image/png', tokens.accessToken);
+    assert.equal((await upload('/post/postImage', 'postImage', png, 'image/jpeg', tokens.accessToken)).status, 400);
+    const mine = await upload('/post/postImage', 'postImage', png, 'image/png', tokens.accessToken);
     assert.equal(mine.status, 200);
     const fileName = mine.data.url.split('/').pop();
     assert.equal((await request('DELETE', '/post/postImage/' + fileName, null, otherTokens.accessToken)).status, 403);
@@ -424,6 +432,59 @@ test('refresh tokens rotate, tolerate a short overlap and revoke every session w
     assert.equal(await prisma.session.count({ where: { userId: row.id } }), 0);
     assert.equal((await request('POST', '/user/refreshAccessToken', { refreshToken: phone.refreshToken })).status, 401);
     assert.equal((await request('POST', '/user/refreshAccessToken', { refreshToken: overlap.data.refreshToken })).status, 401);
+});
+
+test('a deleted user disappears with their posts and comments, and can be restored or purged', async () => {
+    const { run } = require('../scripts/users.cjs');
+    const dave = { ...alice, firstName: 'Dave', email: 'dave@example.com' };
+    assert.equal((await request('POST', '/user/register', dave)).status, 201);
+    const daveTokens = (await request('POST', '/user/login', dave)).data;
+    const daveRow = await prisma.user.findUnique({ where: { email: dave.email } });
+    const alicePost = (await request('POST', '/create-post', { title: 'Alice survives', content: '<p>stays</p>' }, tokens.accessToken)).data.post;
+    assert.equal((await request('POST', '/create-post', { title: 'Dave only post', content: '<p>gone</p>' }, daveTokens.accessToken)).status, 201);
+    const davePost = (await request('GET', '/get-posts?search=Dave only', null, tokens.accessToken)).data.posts[0];
+    assert.equal((await request('PATCH', `/react-to-post/${alicePost.id}/comment`, { content: 'dave was here' }, daveTokens.accessToken)).status, 200);
+    assert.equal((await request('PATCH', `/react-to-post/${alicePost.id}/like`, {}, daveTokens.accessToken)).status, 200);
+    assert.equal((await request('PATCH', `/react-to-post/${davePost.id}/comment`, { content: 'comment on dave' }, otherTokens.accessToken)).status, 200);
+    const alicePostNow = async () => (await request('GET', `/get-post/${alicePost.id}`, null, tokens.accessToken)).data.post;
+    const members = async () => (await request('GET', '/sidebar', null, tokens.accessToken)).data.stats;
+    const before = await members();
+    assert.equal((await alicePostNow()).numberOfLikes, 1);
+
+    await run(prisma, ['delete', dave.email]);
+    assert.equal(await prisma.session.count({ where: { userId: daveRow.id } }), 0);
+    assert.equal((await request('GET', '/get-posts?search=Dave only', null, tokens.accessToken)).data.posts.length, 0);
+    assert.equal((await request('GET', `/get-post/${davePost.id}`, null, tokens.accessToken)).status, 404);
+    assert.equal((await request('GET', `/user/${daveRow.id}`, null, tokens.accessToken)).status, 404);
+    const hidden = await alicePostNow();
+    assert.equal(hidden.numberOfComments, 0);
+    assert.equal(hidden.numberOfLikes, 0);
+    const after = await members();
+    assert.equal(after.members, before.members - 1);
+    assert.equal(after.posts, before.posts - 1);
+    assert.equal(after.comments, before.comments - 2);
+    assert.equal((await request('POST', '/user/login', dave)).status, 401);
+    assert.equal((await request('GET', '/user', null, daveTokens.accessToken)).status, 404);
+    assert.equal((await request('PATCH', `/react-to-post/${alicePost.id}/like`, {}, daveTokens.accessToken)).status, 401);
+    assert.equal((await request('POST', '/user/refreshAccessToken', { refreshToken: daveTokens.refreshToken })).status, 401);
+    assert.equal((await request('POST', '/user/register', dave)).status, 409);
+
+    await run(prisma, ['restore', dave.email]);
+    assert.equal((await request('GET', '/get-posts?search=Dave only', null, tokens.accessToken)).data.posts.length, 1);
+    const restored = await alicePostNow();
+    assert.equal(restored.numberOfComments, 1);
+    assert.equal(restored.numberOfLikes, 1);
+    assert.equal((await request('POST', '/user/login', dave)).status, 200);
+
+    // Purging removes users deleted before the cutoff together with their posts, comments and reactions.
+    await run(prisma, ['delete', dave.email]);
+    assert.equal(await run(prisma, ['purge', '1']), 'Permanently removed 0 user(s)');
+    assert.equal(await run(prisma, ['purge', '0']), 'Permanently removed 1 user(s)');
+    for (const model of ['post', 'comment', 'reaction']) {
+        const field = model === 'reaction' ? 'userId' : 'creatorId';
+        assert.equal(await prisma[model].count({ where: { [field]: daveRow.id } }), 0);
+    }
+    assert.equal((await alicePostNow()).numberOfComments, 0);
 });
 
 test('refresh tokens are stored hashed and credentials are rate limited', async () => {

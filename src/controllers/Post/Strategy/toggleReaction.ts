@@ -9,7 +9,9 @@ export async function toggleReaction(
         // Serialize toggles, including concurrent requests and deletion of the post.
         const posts = await tx.$queryRaw<
             { id: string }[]
-        >`SELECT id FROM posts WHERE id = ${postId} FOR UPDATE`;
+        >`SELECT p.id FROM posts p
+            JOIN users u ON u.id = p."creatorId" AND u."deletedAt" IS NULL
+            WHERE p.id = ${postId} FOR UPDATE OF p`;
         if (!posts.length) return false;
         const where = { postId_userId: { postId, userId } };
         const existing = await tx.reaction.findUnique({ where });
