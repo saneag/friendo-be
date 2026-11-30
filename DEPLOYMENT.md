@@ -90,12 +90,12 @@ service should exit 0; the API waits for success. A failed migration prevents AP
 startup. On subsequent starts, the launcher pulls both repositories and rebuilds all images before stopping
 the running app; Compose runs migrations before starting the updated API.
 
-The launcher prefers 5000/5001, then 5001/5002, 5002/5003, etc. It stops only the
-current project's frontend/API before checking socket availability and Docker port
-reservations. Other applications and PostgreSQL remain running. Use the ports printed
-by the launcher in the curl commands if the preferred pair was busy. A process can
-claim a port between selection and Docker startup; if Docker reports a bind conflict,
-run the launcher again. It never imports backup data.
+The launcher uses exactly 5000/5001, because the Cloudflare tunnel points at 5000. It stops
+only the current project's frontend/API before checking socket availability and Docker port
+reservations, and exits with an error if either port is taken. Other applications and
+PostgreSQL remain running. A process can claim a port between the
+check and Docker startup; if Docker reports a bind conflict, run the launcher again. It
+never imports backup data.
 
 To prefer 3000/3001 instead:
 

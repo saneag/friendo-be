@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start Friendo on paired host ports: 5000/5001, then 5001/5002, etc."""
+"""Start Friendo on host ports 5000/5001 (the Cloudflare tunnel points at 5000)."""
 import argparse
 import json
 import os
@@ -45,24 +45,28 @@ def pull_sources():
         subprocess.run([*command, 'reset', '--hard', 'origin/main'], check=True, env=git_env)
 
 
-def find_pair(start, reserved=()):
-    for frontend in range(start, 65535):
-        backend = frontend + 1
-        if frontend in reserved or backend in reserved:
-            continue
-        sockets = []
-        try:
-            for port in (frontend, backend):
-                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                sockets.append(sock)
+def require_pair(start, reserved=()):
+    """Use exactly start/start+1 and fail loudly when either port is taken."""
+    ports = (start, start + 1)
+    busy = [port for port in ports if port in reserved]
+    sockets = []
+    try:
+        for port in ports:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sockets.append(sock)
+            try:
                 sock.bind(('127.0.0.1', port))
-            return frontend, backend
-        except OSError:
-            continue
-        finally:
-            for sock in sockets:
-                sock.close()
-    raise RuntimeError('No available port pair found')
+            except OSError:
+                if port not in busy:
+                    busy.append(port)
+    finally:
+        for sock in sockets:
+            sock.close()
+    if busy:
+        raise RuntimeError(
+            f'Port(s) {", ".join(map(str, sorted(busy)))} already in use; Friendo needs '
+            f'{ports[0]}/{ports[1]}. Free them and run the launcher again.')
+    return ports
 
 
 def docker_reserved_ports():
@@ -131,7 +135,7 @@ def start_tunnel(frontend):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('base', type=int, nargs='?', default=5000,
-                        help='preferred frontend port (default: 5000)')
+                        help='frontend port; the backend uses the next one (default: 5000)')
     args = parser.parse_args()
     if not 1 <= args.base <= 65534:
         parser.error('base must be between 1 and 65534')
@@ -151,7 +155,7 @@ def main():
     }
     subprocess.run(['docker', 'compose', 'build', 'migrate', 'api', 'frontend'], env=build_env, check=True)
     subprocess.run(['docker', 'compose', 'stop', 'frontend', 'api'], check=True)
-    frontend, backend = find_pair(args.base, docker_reserved_ports())
+    frontend, backend = require_pair(args.base, docker_reserved_ports())
     env = {**os.environ, 'FRONTEND_PORT': str(frontend), 'BACKEND_PORT': str(backend)}
     subprocess.run(['docker', 'compose', 'up', '-d'], env=env, check=True)
     # Nginx resolves the API container address at startup; refresh after recreation.

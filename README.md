@@ -193,7 +193,7 @@ cd ~/friendo/friendo-be
 bash scripts/start-friendo.sh
 ```
 
-The launcher starts Docker, checks configuration, rebuilds the migration/API/frontend images, selects available paired ports starting at **5000/5001**, and starts Compose in the background. Building happens before it stops this project's frontend/API, so a failed build leaves the running app untouched. It does not import data. The API waits for the migration service to succeed. Use the printed URLs if the preferred pair was occupied.
+The launcher starts Docker, checks configuration, rebuilds the migration/API/frontend images, uses ports **5000/5001** (it stops with an error if either is busy), and starts Compose in the background. Building happens before it stops this project's frontend/API, so a failed build leaves the running app untouched. It does not import data. The API waits for the migration service to succeed.
 
 Both published ports bind to `127.0.0.1` on the server. Access the frontend through a reverse proxy, Cloudflare Tunnel, or SSH forwarding. From your computer:
 
