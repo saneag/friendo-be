@@ -190,7 +190,7 @@ For a new empty installation, continue to startup. To retain MongoDB records, tr
 
 ```bash
 cd ~/friendo/friendo-be
-bash scripts/start-friendo.sh
+python3 scripts/start-friendo.py
 ```
 
 The launcher starts Docker, checks configuration, rebuilds the migration/API/frontend images, uses ports **5000/5001** (it stops with an error if either is busy), and starts Compose in the background. Building happens before it stops this project's frontend/API, so a failed build leaves the running app untouched. It does not import data. The API waits for the migration service to succeed.
@@ -217,13 +217,13 @@ Create an optional shortcut to run from any directory:
 mkdir -p ~/bin
 cat > ~/bin/start-friendo <<'EOF'
 #!/usr/bin/env bash
-exec bash "$HOME/friendo/friendo-be/scripts/start-friendo.sh" "$@"
+exec python3 "$HOME/friendo/friendo-be/scripts/start-friendo.py" "$@"
 EOF
 chmod +x ~/bin/start-friendo
 ~/bin/start-friendo
 ```
 
-Adjust the repository path if needed. After a server restart, run `~/bin/start-friendo` again. To prefer another port pair, run `~/bin/start-friendo 3000`.
+Adjust the repository path if needed. After a server restart, run `~/bin/start-friendo` again.
 
 For **automatic startup at boot**, install the `friendo.service` unit from [DEPLOYMENT.md](DEPLOYMENT.md). Once installed:
 

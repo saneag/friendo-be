@@ -1,19 +1,73 @@
 #!/usr/bin/env python3
-"""Start Friendo on host ports 5000/5001 (the Cloudflare tunnel points at 5000)."""
-import argparse
+"""Friendo launcher: start | restart | stop | status | logs."""
+import fcntl
 import json
 import os
-from pathlib import Path
 import pwd
-import re
+import signal
 import socket
-import shutil
 import subprocess
 import sys
 import time
+import urllib.request
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TUNNEL_UNIT = 'friendo-tunnel.service'
+
+# ---- App configuration ----
+NAME = 'Friendo'
+SLUG = 'friendo'
+PUBLIC_URL = 'https://friendo.sanea.dev'
+REPOS = [ROOT, ROOT.parent / 'friendo-fe']
+ENV_FILE = ROOT / '.env'
+COMPOSE_ARGS = []
+BUILD = ['migrate', 'api', 'frontend']
+SERVICES = ['frontend', 'api']
+PORTS = {'FRONTEND_PORT': 5000, 'BACKEND_PORT': 5001}
+HEALTH_URL = None
+
+
+def build_environment():
+    return {**os.environ,
+            'GIT_COMMIT': commit(ROOT),
+            'BACKEND_GIT_COMMIT': commit(ROOT),
+            'FRONTEND_GIT_COMMIT': commit(REPOS[1]),
+            'BUILT_AT': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+
+
+def prepare_env(ports):
+    pass
+
+
+def before_stop(env):
+    pass
+
+
+def after_up(env):
+    # Nginx resolves the API container address at startup; refresh after recreation.
+    compose('restart', 'frontend', env=env)
+
+
+def after_stop():
+    pass
+
+
+def after_status():
+    pass
+
+
+EXTRA_ACTIONS = {}
+
+
+# ---- Shared launcher core (identical in every app) ----
+ACTIONS = ('start', 'restart', 'stop', 'status', 'logs', *EXTRA_ACTIONS)
+
+
+def compose(*args, env=None, capture=False):
+    command = ['docker', 'compose', *COMPOSE_ARGS, *args]
+    if capture:
+        return subprocess.check_output(command, cwd=ROOT, env=env, text=True)
+    subprocess.run(command, cwd=ROOT, env=env, check=True)
 
 
 def git_command(repository):
@@ -24,54 +78,21 @@ def git_command(repository):
     return command
 
 
-def short_commit(repository):
-    try:
-        return subprocess.check_output(
-            [*git_command(repository), 'rev-parse', '--short', 'HEAD'], text=True).strip() or 'unknown'
-    except (OSError, subprocess.CalledProcessError):
-        return 'unknown'
+def commit(repository):
+    return subprocess.check_output(
+        [*git_command(repository), 'rev-parse', '--short', 'HEAD'], text=True).strip()
 
 
 def pull_sources():
-    repositories = [ROOT, ROOT.parent / 'friendo-fe']
-    commands = []
-    for repository in repositories:
-        command = git_command(repository)
-        commands.append(command)
-    for command in commands:
-        git_env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
-        subprocess.run([*command, 'fetch', '--prune', 'origin'], check=True, env=git_env)
-        subprocess.run([*command, 'checkout', '--force', '-B', 'main', 'origin/main'], check=True, env=git_env)
-        subprocess.run([*command, 'reset', '--hard', 'origin/main'], check=True, env=git_env)
+    env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
+    for repository in REPOS:
+        git = git_command(repository)
+        subprocess.run([*git, 'fetch', '--prune', 'origin'], check=True, env=env)
+        subprocess.run([*git, 'checkout', '--force', '-B', 'main', 'origin/main'], check=True, env=env)
+        subprocess.run([*git, 'reset', '--hard', 'origin/main'], check=True, env=env)
 
 
-def require_pair(start, reserved=()):
-    """Use exactly start/start+1 and fail loudly when either port is taken."""
-    ports = (start, start + 1)
-    busy = [port for port in ports if port in reserved]
-    sockets = []
-    try:
-        for port in ports:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sockets.append(sock)
-            try:
-                sock.bind(('127.0.0.1', port))
-            except OSError:
-                if port not in busy:
-                    busy.append(port)
-    finally:
-        for sock in sockets:
-            sock.close()
-    if busy:
-        raise RuntimeError(
-            f'Port(s) {", ".join(map(str, sorted(busy)))} already in use; Friendo needs '
-            f'{ports[0]}/{ports[1]}. Free them and run the launcher again.')
-    return ports
-
-
-def docker_reserved_ports():
-    # Docker can reserve ports through NAT even when no socket listener is visible.
-    ids = subprocess.check_output(['docker', 'ps', '-q'], text=True).split()
+def container_ports(ids):
     if not ids:
         return set()
     containers = json.loads(subprocess.check_output(['docker', 'inspect', *ids], text=True))
@@ -80,93 +101,125 @@ def docker_reserved_ports():
             for binding in (bindings or []) if binding.get('HostPort')}
 
 
-def wait_tunnel_url(timeout=30):
+def docker_reserved_ports():
+    # Docker can reserve ports through NAT even when no socket listener is visible.
+    return container_ports(subprocess.check_output(['docker', 'ps', '-q'], text=True).split())
+
+
+def own_ports():
+    return container_ports(compose('ps', '-q', capture=True).split())
+
+
+def busy_ports(ports, reserved=(), owned=()):
+    busy = []
+    for port in ports:
+        if port in owned:
+            continue
+        if port in reserved:
+            busy.append(port)
+            continue
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            try:
+                sock.bind(('127.0.0.1', port))
+            except OSError:
+                busy.append(port)
+    return busy
+
+
+def require_free_ports(ports, reserved=(), owned=()):
+    busy = busy_ports(ports, reserved, owned)
+    if busy:
+        raise RuntimeError('Required port(s) busy: ' + ', '.join(map(str, busy))
+                           + '. Ports are fixed and no other port will be used.')
+
+
+def wait_ports_released(ports, timeout=20):
     deadline = time.monotonic() + timeout
-    try:
-        # Read only this service invocation, never URLs from earlier launches.
-        invocation = subprocess.check_output([
-            'systemctl', 'show', TUNNEL_UNIT, '--property=InvocationID', '--value',
-        ], text=True, timeout=3).strip()
-        if not re.fullmatch(r'[0-9a-f]{32}', invocation):
-            return None
-        while time.monotonic() < deadline:
-            logs = subprocess.check_output([
-                'journalctl', '-b', '--no-pager', '-o', 'cat',
-                '_SYSTEMD_INVOCATION_ID=' + invocation,
-            ], text=True, timeout=max(0.1, min(3, deadline - time.monotonic())))
-            urls = re.findall(r'https://[a-z0-9-]+\.trycloudflare\.com\b', logs)
-            if urls:
-                return urls[-1]
-            time.sleep(max(0, min(1, deadline - time.monotonic())))
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return None
+    while busy_ports(ports):
+        if time.monotonic() >= deadline:
+            require_free_ports(ports)
+        time.sleep(1)
 
 
-def start_tunnel(frontend):
-    cloudflared = shutil.which('cloudflared')
-    if not cloudflared:
-        print('App is running; install cloudflared to enable the public tunnel.', file=sys.stderr)
-        return
-    # A separate systemd unit survives logout and the end of the boot launcher.
-    # Restart only our own tunnel, leaving other Cloudflare services untouched.
-    subprocess.run(['systemctl', 'stop', TUNNEL_UNIT], check=False,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def wait_health(url, timeout=180):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=5) as response:
+                if response.status == 200:
+                    return
+        except OSError:
+            pass
+        time.sleep(2)
+    raise RuntimeError(f'Health check failed: {url}')
+
+
+def restore_previous():
+    print(f'Restoring the previous {NAME} containers.', file=sys.stderr)
+    subprocess.run(['docker', 'compose', *COMPOSE_ARGS, 'start', *SERVICES], cwd=ROOT, check=False)
+
+
+def deploy():
+    if not ENV_FILE.is_file():
+        raise RuntimeError(f'Configure {ENV_FILE.name} before starting {NAME}')
+    pull_sources()
+    ports = {key: int(os.environ.get(key, default)) for key, default in PORTS.items()}
+    prepare_env(ports)
+    build_env = build_environment()
+    env = {**build_env, **{key: str(port) for key, port in ports.items()}}
+    # Validate and build before stopping the current application.
+    compose('config', '--quiet', env=env)
+    compose('build', *BUILD, env=env)
+    before_stop(env)
+    # Abort with the old app still running if another process holds a port.
+    owned = own_ports()
+    require_free_ports(ports.values(), docker_reserved_ports() - owned, owned)
+    compose('stop', *SERVICES)
     try:
-        subprocess.run([
-            'systemd-run', '--unit=' + TUNNEL_UNIT, '--collect',
-            '--property=Restart=on-failure', '--property=RestartSec=5',
-            '--', cloudflared, 'tunnel', '--url', f'http://127.0.0.1:{frontend}',
-        ], check=True)
-    except subprocess.CalledProcessError:
-        print('App is running, but its Cloudflare tunnel could not start. Check systemd logs.', file=sys.stderr)
-        return
-    print('Public tunnel started in the background. Its temporary URL may change after restart.')
-    print('Waiting up to 30 seconds for the public URL...', flush=True)
-    url = wait_tunnel_url()
-    if url:
-        print(f'Public website: {url}', flush=True)
-        return
-    print('The public URL is not available yet. Check the tunnel logs for connection errors.', file=sys.stderr)
-    print('Find the public URL: sudo journalctl -u friendo-tunnel -b --no-pager -o cat | '
-          "grep -oE 'https://[a-z0-9-]+\\.trycloudflare\\.com' | tail -1")
+        wait_ports_released(ports.values())
+        compose('up', '-d', '--wait', '--wait-timeout', '180', env=env)
+        after_up(env)
+        if HEALTH_URL:
+            wait_health(HEALTH_URL.format(**ports))
+    except BaseException:
+        restore_previous()
+        raise
+    print(f'{NAME}: {PUBLIC_URL}')
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('base', type=int, nargs='?', default=5000,
-                        help='frontend port; the backend uses the next one (default: 5000)')
-    args = parser.parse_args()
-    if not 1 <= args.base <= 65534:
-        parser.error('base must be between 1 and 65534')
-    if not (ROOT / '.env').is_file():
-        raise RuntimeError('Configure the backend .env before starting Friendo')
+    action = sys.argv[1] if len(sys.argv) > 1 else 'start'
+    if action not in ACTIONS:
+        sys.exit(f'Usage: {Path(sys.argv[0]).name} [{"|".join(ACTIONS)}]')
+    if os.geteuid() != 0:
+        os.execvp('sudo', ['sudo', '--', sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    subprocess.run(['systemctl', 'start', 'docker'], check=False)
     os.chdir(ROOT)
-    pull_sources()
-    # Validate and build before stopping the current application.
-    subprocess.run(['docker', 'compose', 'config', '--quiet'], check=True)
-    backend_commit = short_commit(ROOT)
-    build_env = {
-        **os.environ,
-        'GIT_COMMIT': backend_commit,
-        'BACKEND_GIT_COMMIT': backend_commit,
-        'FRONTEND_GIT_COMMIT': short_commit(ROOT.parent / 'friendo-fe'),
-        'BUILT_AT': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-    }
-    subprocess.run(['docker', 'compose', 'build', 'migrate', 'api', 'frontend'], env=build_env, check=True)
-    subprocess.run(['docker', 'compose', 'stop', 'frontend', 'api'], check=True)
-    frontend, backend = require_pair(args.base, docker_reserved_ports())
-    env = {**os.environ, 'FRONTEND_PORT': str(frontend), 'BACKEND_PORT': str(backend)}
-    subprocess.run(['docker', 'compose', 'up', '-d'], env=env, check=True)
-    # Nginx resolves the API container address at startup; refresh after recreation.
-    subprocess.run(['docker', 'compose', 'restart', 'frontend'], env=env, check=True)
-    # start_tunnel(frontend)  # Temporary quick tunnel; replaced by the named tunnel.
-    print('Friendo: https://friendo.sanea.dev')
+    if action == 'logs':
+        compose('logs', '--follow' if sys.stdout.isatty() else '--tail=100')
+        return
+    lock = open(f'/run/lock/{SLUG}-start.lock', 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise RuntimeError(f'{NAME} startup is already running.')
+    if action in ('start', 'restart'):
+        deploy()
+    elif action == 'stop':
+        compose('stop')
+        after_stop()
+    elif action in EXTRA_ACTIONS:
+        EXTRA_ACTIONS[action]()
+    else:
+        compose('ps')
+        after_status()
+        print(PUBLIC_URL)
 
 
 if __name__ == '__main__':
     try:
         main()
     except (RuntimeError, OSError, subprocess.CalledProcessError) as error:
-        print(f'Friendo startup failed: {error}', file=sys.stderr)
+        print(f'{NAME} failed: {error}', file=sys.stderr)
         sys.exit(1)

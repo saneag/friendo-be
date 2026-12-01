@@ -78,7 +78,7 @@ refresh tokens are cleared.
 ## 7. Start, verify and expose
 
 ```bash
-bash scripts/start-friendo.sh
+python3 scripts/start-friendo.py
 sudo docker compose ps -a
 sudo docker compose logs --tail=100 postgres migrate api frontend
 curl -I http://127.0.0.1:5000/
@@ -97,11 +97,7 @@ PostgreSQL remain running. A process can claim a port between the
 check and Docker startup; if Docker reports a bind conflict, run the launcher again. It
 never imports backup data.
 
-To prefer 3000/3001 instead:
-
-```bash
-bash scripts/start-friendo.sh 3000
-```
+To change the fixed ports, edit `PORTS` at the top of `scripts/start-friendo.py`.
 
 Use this launcher on future starts too. Plain `compose up` uses `.env`/default ports,
 while the launcher supplies the automatically chosen pair to Compose. Containers keep
@@ -119,8 +115,8 @@ confirm posts and uploads persist.
 
 ## Bash shortcut and automatic startup at boot
 
-The Bash wrapper starts Docker, prevents overlapping launcher runs and calls the
-same Python port selector every time. Python 3, systemd and flock (util-linux) are
+The launcher is a single Python script that starts Docker, prevents overlapping
+runs and checks that the fixed ports are free before stopping the running app. Python 3 and systemd are
 available on standard Ubuntu installations. After pulling the code, create/update
 the earlier shortcut from your normal SSH account:
 
@@ -128,14 +124,14 @@ the earlier shortcut from your normal SSH account:
 mkdir -p ~/bin
 cat > ~/bin/start-friendo <<'EOF'
 #!/usr/bin/env bash
-exec bash "$HOME/friendo/friendo-be/scripts/start-friendo.sh" "$@"
+exec python3 "$HOME/friendo/friendo-be/scripts/start-friendo.py" "$@"
 EOF
 chmod +x ~/bin/start-friendo
 ~/bin/start-friendo
 ```
 
 You can run it from `~` immediately after logging in. It prompts for sudo when
-needed. An optional argument changes the preferred base: `~/bin/start-friendo 3000`.
+needed.
 
 To use exactly the same logic automatically on every Ubuntu boot, run the following
 from the backend directory (the generated service records its absolute path):
@@ -153,7 +149,7 @@ After=docker.service network-online.target
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=$PWD
-ExecStart=/usr/bin/bash $PWD/scripts/start-friendo.sh
+ExecStart=/usr/bin/python3 $PWD/scripts/start-friendo.py
 TimeoutStartSec=300
 
 [Install]

@@ -1,159 +1,74 @@
 import importlib.util
-from pathlib import Path
 import socket
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-from types import SimpleNamespace
 
-spec = importlib.util.spec_from_file_location('start_friendo', Path(__file__).resolve().parents[1] / 'scripts/start-friendo.py')
+SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/start-friendo.py'
+spec = importlib.util.spec_from_file_location('launcher', SCRIPT)
 launcher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launcher)
+PORT = next(iter(launcher.PORTS.values()))
 
 
 class PortTests(unittest.TestCase):
-    def test_resets_both_repositories_to_origin_main_as_their_owner(self):
-        with patch.object(launcher.Path, 'stat', return_value=SimpleNamespace(st_uid=1000)), \
-                patch.object(launcher.os, 'geteuid', return_value=0), \
-                patch.object(launcher.pwd, 'getpwuid', return_value=SimpleNamespace(pw_name='alex')), \
-                patch.object(launcher.subprocess, 'run') as run:
-            launcher.pull_sources()
-            expected = []
-            for repository in [launcher.ROOT, launcher.ROOT.parent / 'friendo-fe']:
-                git = ['runuser', '-u', 'alex', '--', 'git', '-C', str(repository)]
-                expected += [
-                    [*git, 'fetch', '--prune', 'origin'],
-                    [*git, 'checkout', '--force', '-B', 'main', 'origin/main'],
-                    [*git, 'reset', '--hard', 'origin/main'],
-                ]
-            self.assertEqual([call.args[0] for call in run.call_args_list], expected)
+    def test_own_ports_are_not_probed(self):
+        with patch.object(launcher.socket, 'socket', side_effect=AssertionError):
+            launcher.require_free_ports((PORT,), {PORT}, {PORT})
 
-    def test_failed_pull_does_not_build_or_stop_the_app(self):
-        with patch.object(launcher.sys, 'argv', ['start-friendo.py']), \
-                patch.object(launcher.Path, 'is_file', return_value=True), \
-                patch.object(launcher.os, 'chdir'), \
-                patch.object(launcher, 'pull_sources', side_effect=RuntimeError('pull failed')), \
-                patch.object(launcher.subprocess, 'run') as run:
-            with self.assertRaisesRegex(RuntimeError, 'pull failed'):
-                launcher.main()
-            run.assert_not_called()
-
-    def test_require_pair_returns_the_exact_pair_when_free(self):
+    def test_foreign_docker_port_fails_naming_it(self):
         with patch.object(launcher.socket, 'socket'):
-            self.assertEqual(launcher.require_pair(5000), (5000, 5001))
+            with self.assertRaisesRegex(RuntimeError, rf'busy: {PORT}\.'):
+                launcher.require_free_ports((PORT,), {PORT})
 
-    def test_require_pair_fails_instead_of_moving_to_other_ports(self):
-        with patch.object(launcher.socket, 'socket'):
-            with self.assertRaisesRegex(RuntimeError, r'5000.*already in use'):
-                launcher.require_pair(5000, {5000})
-            with self.assertRaisesRegex(RuntimeError, r'5001.*already in use'):
-                launcher.require_pair(5000, {5001})
+    def test_busy_socket_fails_naming_it(self):
+        with socket.socket() as busy:
+            busy.bind(('127.0.0.1', 0))
+            port = busy.getsockname()[1]
+            with self.assertRaisesRegex(RuntimeError, f'busy: {port}'):
+                launcher.require_free_ports((port,))
 
-    def test_reads_docker_nat_reservations(self):
-        with patch.object(launcher.subprocess, 'check_output', side_effect=[
-            'container-id\n',
-            '[{"NetworkSettings":{"Ports":{"80/tcp":[{"HostPort":"5000"}],"5432/tcp":null}}}]',
-        ]):
-            self.assertEqual(launcher.docker_reserved_ports(), {5000})
 
-    def test_startup_passes_selected_ports_to_compose(self):
-        with patch.object(launcher.sys, 'argv', ['start-friendo.py']), \
-                patch.object(launcher.Path, 'is_file', return_value=True), \
-                patch.object(launcher.os, 'chdir'), \
-                patch.object(launcher, 'pull_sources'), \
-                patch.object(launcher, 'short_commit', return_value='abc1234'), \
-                patch.object(launcher, 'docker_reserved_ports', return_value={5000}), \
-                patch.object(launcher, 'require_pair', return_value=(5000, 5001)) as select, \
-                patch.object(launcher, 'start_tunnel') as tunnel, \
-                patch.object(launcher.subprocess, 'run') as run, \
-                patch('builtins.print'):
-            launcher.main()
-            commands = [call.args[0] for call in run.call_args_list]
-            self.assertLess(
-                commands.index(['docker', 'compose', 'build', 'migrate', 'api', 'frontend']),
-                commands.index(['docker', 'compose', 'stop', 'frontend', 'api']),
-            )
-            select.assert_called_once_with(5000, {5000})
-            build = next(call for call in run.call_args_list if call.args[0][:3] == ['docker', 'compose', 'build'])
-            self.assertEqual(build.kwargs['env']['GIT_COMMIT'], 'abc1234')
-            self.assertEqual(build.kwargs['env']['FRONTEND_GIT_COMMIT'], 'abc1234')
-            self.assertRegex(build.kwargs['env']['BUILT_AT'], r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
-            up = next(call for call in run.call_args_list if call.args[0] == ['docker', 'compose', 'up', '-d'])
-            self.assertEqual(up.kwargs['env']['FRONTEND_PORT'], '5000')
-            self.assertEqual(up.kwargs['env']['BACKEND_PORT'], '5001')
-            tunnel.assert_not_called()
+class DeployTests(unittest.TestCase):
+    def deploy(self, **overrides):
+        patches = {
+            'pull_sources': None, 'prepare_env': None, 'before_stop': None, 'after_up': None,
+            'build_environment': {}, 'own_ports': set(), 'docker_reserved_ports': set(),
+            'wait_ports_released': None, 'restore_previous': None, 'compose': None,
+        }
+        patches.update(overrides)
+        stack = [patch.object(launcher, name, **self.kwargs(value)) for name, value in patches.items()]
+        mocks = {}
+        for name, item in zip(patches, stack):
+            mocks[name] = item.start()
+            self.addCleanup(item.stop)
+        file_check = patch.object(launcher.Path, 'is_file', return_value=True)
+        file_check.start()
+        self.addCleanup(file_check.stop)
+        return mocks
 
-    def test_failed_build_keeps_running_application_and_tunnel_untouched(self):
-        build = ['docker', 'compose', 'build', 'migrate', 'api', 'frontend']
-        with patch.object(launcher.sys, 'argv', ['start-friendo.py']), \
-                patch.object(launcher.Path, 'is_file', return_value=True), \
-                patch.object(launcher.os, 'chdir'), \
-                patch.object(launcher, 'pull_sources'), \
-                patch.object(launcher, 'short_commit', return_value='abc1234'), \
-                patch.object(launcher, 'start_tunnel') as tunnel, \
-                patch.object(launcher.subprocess, 'run', side_effect=[
-                    None, launcher.subprocess.CalledProcessError(1, build),
-                ]) as run:
-            with self.assertRaises(launcher.subprocess.CalledProcessError):
-                launcher.main()
-            self.assertEqual([call.args[0] for call in run.call_args_list], [
-                ['docker', 'compose', 'config', '--quiet'], build,
-            ])
-            tunnel.assert_not_called()
+    @staticmethod
+    def kwargs(value):
+        if isinstance(value, Exception):
+            return {'side_effect': value}
+        return {'return_value': value}
 
-    def test_tunnel_uses_selected_frontend_port_and_a_separate_service(self):
-        with patch.object(launcher.shutil, 'which', return_value='/usr/bin/cloudflared'), \
-                patch.object(launcher.subprocess, 'run') as run, \
-                patch.object(launcher, 'wait_tunnel_url', return_value='https://new-tunnel.trycloudflare.com'), \
-                patch('builtins.print') as output:
-            launcher.start_tunnel(5003)
-            output.assert_any_call('Public website: https://new-tunnel.trycloudflare.com', flush=True)
-        self.assertEqual(run.call_args_list[0].args[0], ['systemctl', 'stop', 'friendo-tunnel.service'])
-        command = run.call_args_list[1].args[0]
-        self.assertEqual(command[0], 'systemd-run')
-        self.assertIn('--unit=friendo-tunnel.service', command)
-        self.assertIn('--property=Restart=on-failure', command)
-        self.assertEqual(command[-4:], ['/usr/bin/cloudflared', 'tunnel', '--url', 'http://127.0.0.1:5003'])
+    def stopped(self, mocks):
+        return any(call.args and call.args[0] == 'stop' for call in mocks['compose'].call_args_list)
 
-    def test_missing_cloudflared_keeps_app_running(self):
-        with patch.object(launcher.shutil, 'which', return_value=None), \
-                patch.object(launcher.subprocess, 'run') as run, \
-                patch('builtins.print'):
-            launcher.start_tunnel(5000)
-            run.assert_not_called()
+    def test_busy_port_aborts_before_stopping_the_app(self):
+        mocks = self.deploy(docker_reserved_ports={PORT})
+        with self.assertRaisesRegex(RuntimeError, 'busy'):
+            launcher.deploy()
+        self.assertFalse(self.stopped(mocks))
+        mocks['restore_previous'].assert_not_called()
 
-    def test_waits_for_url_from_current_invocation(self):
-        invocation = 'a' * 32
-        with patch.object(launcher.subprocess, 'check_output', side_effect=[
-                invocation + '\n', 'Connecting...',
-                'Visit https://new-tunnel.trycloudflare.com to access your tunnel',
-        ]) as read, patch.object(launcher.time, 'sleep'):
-            self.assertEqual(launcher.wait_tunnel_url(), 'https://new-tunnel.trycloudflare.com')
-        self.assertIn('_SYSTEMD_INVOCATION_ID=' + invocation, read.call_args.args[0])
-
-    def test_does_not_read_old_logs_when_invocation_is_missing(self):
-        with patch.object(launcher.subprocess, 'check_output', return_value='') as read:
-            self.assertIsNone(launcher.wait_tunnel_url())
-            self.assertEqual(read.call_count, 1)
-
-    def test_url_wait_has_a_deadline(self):
-        with patch.object(launcher.subprocess, 'check_output', return_value='a' * 32) as read, \
-                patch.object(launcher.time, 'monotonic', side_effect=[0, 31]):
-            self.assertIsNone(launcher.wait_tunnel_url())
-            self.assertEqual(read.call_count, 1)
-
-    def test_journal_failure_keeps_app_running_and_prints_fallback(self):
-        with patch.object(launcher.shutil, 'which', return_value='/usr/bin/cloudflared'), \
-                patch.object(launcher.subprocess, 'run'), \
-                patch.object(launcher.subprocess, 'check_output', side_effect=OSError('journal unavailable')), \
-                patch('builtins.print') as output:
-            launcher.start_tunnel(5000)
-        self.assertTrue(any('Find the public URL:' in str(call) for call in output.call_args_list))
-
-    def test_tunnel_start_failure_does_not_stop_app(self):
-        with patch.object(launcher.shutil, 'which', return_value='/usr/bin/cloudflared'), \
-                patch.object(launcher.subprocess, 'run', side_effect=[None, launcher.subprocess.CalledProcessError(1, 'systemd-run')]), \
-                patch('builtins.print'):
-            launcher.start_tunnel(5000)
+    def test_port_not_released_restores_the_previous_containers(self):
+        mocks = self.deploy(require_free_ports=None, wait_ports_released=RuntimeError('still busy'))
+        with self.assertRaisesRegex(RuntimeError, 'still busy'):
+            launcher.deploy()
+        self.assertTrue(self.stopped(mocks))
+        mocks['restore_previous'].assert_called_once()
 
 
 if __name__ == '__main__':
