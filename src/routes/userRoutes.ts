@@ -6,7 +6,6 @@ import multerInstance from '../shared/multerInstance';
 import { verifyImageSignature } from '../shared/imageSignature';
 import { reencodeImage } from '../shared/reencodeImage';
 import { deleteUpload } from '../shared/deleteUpload';
-import { getVersion } from '../utils/version';
 import {
     loginLimiter,
     passwordResetLimiter,
@@ -28,9 +27,6 @@ const userRoutes = express.Router();
 const upload = multerInstance.init('userAvatar').getMulterUpload();
 
 userRoutes.get('/user', checkAuth, UserController.getUser.bind(UserController));
-userRoutes.get('/version', checkAuth, (_req, res) => {
-    res.json(getVersion());
-});
 userRoutes.get(
     '/user/:id',
     checkAuth,
