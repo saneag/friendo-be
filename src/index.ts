@@ -9,6 +9,7 @@ import Database from './db';
 import userRoutes from './routes/userRoutes';
 import postRoutes from './routes/postRoutes';
 import { uploadsRoot } from './utils/uploads';
+import { getVersion } from './utils/version';
 
 const app = express();
 dotenv.config();
@@ -84,6 +85,10 @@ app.use(
         },
     })
 );
+// Public so monitoring and deploy tools can read it; it exposes no user data.
+app.get('/api/version', (_req, res) => {
+    res.json(getVersion());
+});
 app.use('/api/hf', userRoutes, postRoutes);
 
 // Upload and body-parsing errors would otherwise reach the user as an HTML error page.
