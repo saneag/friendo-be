@@ -305,7 +305,7 @@ test('only the author can update or delete a post', async () => {
                 otherTokens.accessToken
             )
         ).status,
-        404
+        403
     );
     assert.equal(
         (
@@ -316,7 +316,7 @@ test('only the author can update or delete a post', async () => {
                 otherTokens.accessToken
             )
         ).status,
-        404
+        403
     );
     assert.equal(
         (

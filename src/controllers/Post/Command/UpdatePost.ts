@@ -76,8 +76,14 @@ export class UpdatePost implements ICommand {
             });
 
             if (!post.count) {
-                res.status(404).json({
-                    message: 'We could not find that post.',
+                const exists = await prisma.post.findUnique({
+                    where: { id: req.params.postId },
+                    select: { id: true },
+                });
+                res.status(exists ? 403 : 404).json({
+                    message: exists
+                        ? 'You can only change your own posts.'
+                        : 'We could not find that post.',
                 });
                 return;
             }
