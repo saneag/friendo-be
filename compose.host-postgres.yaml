@@ -23,6 +23,13 @@ services:
                 GIT_COMMIT: ${BACKEND_GIT_COMMIT:-unknown}
                 BUILT_AT: ${BUILT_AT:-}
         restart: unless-stopped
+        read_only: true
+        tmpfs:
+          - /tmp
+        cap_drop:
+          - ALL
+        security_opt:
+          - no-new-privileges:true
         ports:
             - '127.0.0.1:${BACKEND_PORT:-5001}:5000'
         environment:
@@ -32,6 +39,7 @@ services:
             JWTSECRET: ${JWTSECRET:?Set JWTSECRET in .env}
             JWTREFRESHSECRET: ${JWTREFRESHSECRET:?Set JWTREFRESHSECRET in .env}
             DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+            TRUST_PROXY: ${TRUST_PROXY:-1}
             APP_URL: ${APP_URL:-}
             SMTP_HOST: ${SMTP_HOST:-}
             SMTP_PORT: ${SMTP_PORT:-465}
