@@ -9,6 +9,9 @@
         "prod": "npm run build && node build/index.js",
         "test": "npm run build && node --test tests/integrity.test.cjs",
         "test:version": "npm run build && node --test tests/version.test.cjs",
+        "lint": "eslint .",
+        "typecheck": "tsc --noEmit",
+        "format:check": "prettier --check src tests scripts",
         "prisma:validate": "prisma validate",
         "prisma:generate": "prisma generate && tsc -p tsconfig.prisma.json",
         "db:migrate": "prisma migrate deploy",
@@ -46,6 +49,7 @@
         "minimatch": "^11.0.9"
     },
     "devDependencies": {
+        "@eslint/js": "^10.0.1",
         "@types/bcrypt": "^6.0.0",
         "@types/cookie-parser": "^1.4.10",
         "@types/cors": "^2.8.19",
@@ -56,9 +60,12 @@
         "@types/nodemailer": "^8.0.2",
         "@types/sanitize-html": "^2.16.2",
         "embedded-postgres": "^18.7.0-beta.19",
+        "eslint": "^10.16.0",
+        "globals": "^17.15.0",
         "prisma": "^7.10.1",
         "ts-node": "^10.9.2",
-        "typescript": "~5.9"
+        "typescript": "~5.9",
+        "typescript-eslint": "^8.74.0"
     },
     "allowScripts": {
         "@embedded-postgres/windows-x64@18.7.0-beta.19": true,

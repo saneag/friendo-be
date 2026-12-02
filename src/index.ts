@@ -49,7 +49,7 @@ app.use((req, res, next) => {
     )
         ?.split(',')[0]
         .trim() || req.headers.host;
-    let isSameHost = false;
+    let isSameHost: boolean;
     try {
         isSameHost = !!origin && new URL(origin).host === requestHost;
     } catch {

@@ -11,6 +11,7 @@ export const uploadsRoot = path.resolve(
 );
 
 const uploadPathPattern =
+    // eslint-disable-next-line no-control-regex -- reject control chars in filenames
     /^uploads\/(postImage|userAvatar)\/([^/\\?#\u0000-\u001f]{1,200})$/;
 
 /** Parses a client-supplied upload path such as `uploads/postImage/<file>`. */

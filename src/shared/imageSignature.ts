@@ -43,7 +43,7 @@ export function verifyImageSignature(
         return;
     }
 
-    let valid = false;
+    let valid: boolean;
     try {
         valid = signatures[file.mimetype]?.(readHead(file.path)) ?? false;
     } catch {
