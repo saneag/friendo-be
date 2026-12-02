@@ -1,7 +1,7 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
 import helmet from 'helmet';
 
 import Database from './db';
@@ -12,7 +12,6 @@ import { uploadsRoot } from './utils/uploads';
 import { getVersion } from './utils/version';
 
 const app = express();
-dotenv.config();
 
 // Set TRUST_PROXY to the number of reverse proxies in front of the API so rate
 // limits see the real client address (for example 1 behind a single Nginx).
