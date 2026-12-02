@@ -7,9 +7,7 @@ const MAX_SESSIONS = 5;
 const ROTATION_GRACE_MS = 30 * 1000;
 
 export type RotationResult =
-    | { status: 'rotated' }
-    | { status: 'reuse' }
-    | { status: 'invalid' };
+    { status: 'rotated' } | { status: 'reuse' } | { status: 'invalid' };
 
 /** Starts a session, dropping expired ones and the oldest ones over the limit. */
 export async function createSession(userId: string, token: string) {

@@ -44,11 +44,10 @@ app.use((req, res, next) => {
     const isSafeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     const origin = req.headers.origin;
     const forwardedHost = req.headers['x-forwarded-host'];
-    const requestHost = (
-        Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost
-    )
-        ?.split(',')[0]
-        .trim() || req.headers.host;
+    const requestHost =
+        (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost)
+            ?.split(',')[0]
+            .trim() || req.headers.host;
     let isSameHost: boolean;
     try {
         isSameHost = !!origin && new URL(origin).host === requestHost;

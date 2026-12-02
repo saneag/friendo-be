@@ -36,7 +36,9 @@ export async function sendPasswordResetEmail(
 
     // Without SMTP settings (local development) the link is printed instead of mailed.
     if (!isConfigured()) {
-        console.log(`[mail] SMTP is not configured. Reset link for ${to}: ${link}`);
+        console.log(
+            `[mail] SMTP is not configured. Reset link for ${to}: ${link}`
+        );
         return;
     }
 

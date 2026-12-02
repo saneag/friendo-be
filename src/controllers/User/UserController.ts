@@ -44,7 +44,10 @@ export class UserController implements IUserController {
         return this._instance;
     }
 
-    public async login(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async login(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.loginCommand.execute(req, res);
     }
 
@@ -55,35 +58,59 @@ export class UserController implements IUserController {
         await this.refreshAccessTokenCommand.execute(req, res);
     }
 
-    public async register(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async register(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.registerCommand.execute(req, res);
     }
 
-    public async logout(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async logout(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.logoutCommand.execute(req, res);
     }
 
-    public async getUser(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async getUser(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.getUserCommand.execute(req, res);
     }
 
-    public async getUserById(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async getUserById(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.getUserByIdCommand.execute(req, res);
     }
 
-    public async updateUser(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async updateUser(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.updateUserCommand.execute(req, res);
     }
 
-    public async forgotPassword(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async forgotPassword(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.forgotPasswordCommand.execute(req, res);
     }
 
-    public async resetPassword(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async resetPassword(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.resetPasswordCommand.execute(req, res);
     }
 
-    public async getAllUsers(req: Request<Record<string, string>>, res: Response): Promise<void> {
+    public async getAllUsers(
+        req: Request<Record<string, string>>,
+        res: Response
+    ): Promise<void> {
         await this.getUsersCommand.execute(req, res);
     }
 }

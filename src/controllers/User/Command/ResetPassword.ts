@@ -35,7 +35,9 @@ export class ResetPassword implements ICommand {
                     where: { userId: record.userId },
                 });
                 // A reset signs the account out everywhere, in case someone else had access.
-                await tx.session.deleteMany({ where: { userId: record.userId } });
+                await tx.session.deleteMany({
+                    where: { userId: record.userId },
+                });
                 return true;
             });
 

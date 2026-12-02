@@ -33,7 +33,9 @@ export class ForgotPassword implements ICommand {
                         data: {
                             userId: user.id,
                             tokenHash: hashToken(token),
-                            expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+                            expiresAt: new Date(
+                                Date.now() + RESET_TOKEN_TTL_MS
+                            ),
                         },
                     }),
                 ]);
