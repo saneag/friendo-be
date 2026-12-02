@@ -1,4 +1,15 @@
-export const UserDestructuring = (user: any) => {
+interface UserFields {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    avatarUrl?: string | null;
+    description?: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export const UserDestructuring = (user: UserFields) => {
     const {
         id,
         firstName,

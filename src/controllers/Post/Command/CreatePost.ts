@@ -67,6 +67,7 @@ export class CreatePost implements ICommand {
                 post: postResponse(created),
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
                 message: 'The post could not be created. Please try again.',
             });

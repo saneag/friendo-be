@@ -22,7 +22,8 @@ export class GetPost implements ICommand {
                 message: 'Success.',
                 post: postResponse(post),
             });
-        } catch {
+        } catch (error) {
+            console.error(error);
             res.status(500).json({
                 message: 'The post could not be loaded. Please try again.',
             });

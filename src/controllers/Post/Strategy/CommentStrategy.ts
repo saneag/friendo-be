@@ -53,7 +53,8 @@ export class CommentStrategy implements IStrategy {
                 message: 'Comment added successfully.',
                 comment,
             });
-        } catch {
+        } catch (error) {
+            console.error(error);
             res.status(500).json({
                 message: 'The comment could not be sent. Please try again.',
             });

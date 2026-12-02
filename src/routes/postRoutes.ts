@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request, Response } from 'express';
 
 import multerInstance from '../shared/multerInstance';
 import { verifyImageSignature } from '../shared/imageSignature';
@@ -55,7 +55,7 @@ postRoutes.post(
     upload.single('postImage'),
     verifyImageSignature,
     reencodeImage,
-    (req: any, res) => {
+    (req: Request & { file?: Express.Multer.File }, res: Response) => {
         if (!req.file) {
             res.status(400).json({ message: 'Choose an image to upload.' });
             return;

@@ -34,6 +34,7 @@ export class Logout implements ICommand {
                 message: 'Logout successful',
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
                 message: 'You could not be signed out. Please try again.',
             });

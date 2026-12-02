@@ -31,6 +31,7 @@ export const deleteUpload =
                 });
                 return;
             }
+            console.error(error);
             res.status(500).json({
                 message: 'The file could not be deleted. Please try again.',
             });

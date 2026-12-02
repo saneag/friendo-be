@@ -91,7 +91,8 @@ export class GetPosts implements ICommand {
                 posts: posts.map(postResponse),
                 totalPostsNumber,
             });
-        } catch {
+        } catch (error) {
+            console.error(error);
             res.status(500).json({
                 message: 'The posts could not be loaded. Please try again.',
             });

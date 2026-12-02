@@ -40,6 +40,7 @@ export class ReactStrategyContext {
             }
             await strategy.performAction(req, res);
         } catch (error) {
+            console.error(error);
             res.status(500).json({
                 message: 'Your reaction could not be saved. Please try again.',
             });

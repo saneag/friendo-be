@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request, Response } from 'express';
 
 import UserController from '../controllers/User/UserController';
 
@@ -79,7 +79,7 @@ userRoutes.post(
     upload.single('avatar'),
     verifyImageSignature,
     reencodeImage,
-    (req: any, res) => {
+    (req: Request & { file?: Express.Multer.File }, res: Response) => {
         if (!req.file) {
             res.status(400).json({
                 message: 'Choose an image to use as your avatar.',

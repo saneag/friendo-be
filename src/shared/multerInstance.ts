@@ -8,7 +8,7 @@ import { uploadOwnerPrefix, uploadsRoot } from '../utils/uploads';
 class MulterInstance {
     private static _instance: MulterInstance;
 
-    private upload: any;
+    private upload!: multer.Multer;
 
     constructor() {}
 

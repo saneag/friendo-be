@@ -19,7 +19,8 @@ export class LikeStrategy implements IStrategy {
                 return;
             }
             res.status(200).json({ message: 'Success.' });
-        } catch {
+        } catch (error) {
+            console.error(error);
             res.status(500).json({
                 message: 'Your reaction could not be saved. Please try again.',
             });
