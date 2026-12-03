@@ -40,6 +40,15 @@ export function uploadExists(value: unknown, folder: UploadFolder): boolean {
     );
 }
 
+/** Resolves a stored file path and rejects anything outside the uploads folder. */
+export function safeUploadPath(filePath: string): string {
+    const resolved = path.resolve(filePath);
+    if (!resolved.startsWith(uploadsRoot + path.sep)) {
+        throw new Error('Path is outside the uploads folder');
+    }
+    return resolved;
+}
+
 /** Uploaded files are named `<userId>_<uuid>.<ext>` so their owner is known. */
 export const uploadOwnerPrefix = (userId: string) =>
     `${path.basename(userId)}_`;

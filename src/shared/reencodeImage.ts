@@ -2,6 +2,8 @@ import { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import sharp, { type Sharp } from 'sharp';
 
+import { safeUploadPath } from '../utils/uploads';
+
 const MAX_PIXELS = 40_000_000;
 const MAX_SIDE = 12_000;
 
@@ -28,9 +30,10 @@ export async function reencodeImage(
         return;
     }
 
-    const temporaryPath = `${file.path}.clean`;
+    const filePath = safeUploadPath(file.path);
+    const temporaryPath = `${filePath}.clean`;
     try {
-        const source = sharp(file.path, {
+        const source = sharp(filePath, {
             animated:
                 file.mimetype === 'image/gif' || file.mimetype === 'image/webp',
             limitInputPixels: MAX_PIXELS,
@@ -41,11 +44,11 @@ export async function reencodeImage(
             throw new Error('Unsupported image size');
         }
         await encoders[file.mimetype](source.rotate()).toFile(temporaryPath);
-        await fs.promises.rename(temporaryPath, file.path);
+        await fs.promises.rename(temporaryPath, filePath);
         next();
     } catch {
         await Promise.all([
-            fs.promises.rm(file.path, { force: true }),
+            fs.promises.rm(filePath, { force: true }),
             fs.promises.rm(temporaryPath, { force: true }),
         ]);
         res.status(400).json({

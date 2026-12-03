@@ -42,7 +42,7 @@ export function validUserUpdate(data: Record<string, unknown>): boolean {
         ) &&
         (data.email === undefined ||
             (typeof data.email === 'string' &&
-                /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))) &&
+                /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(data.email))) &&
         (data.description === undefined ||
             (isPlainText(data.description) &&
                 data.description.length <= 300)) &&

@@ -35,6 +35,8 @@ export const passwordResetLimiter = createLimiter(
 export const refreshLimiter = createLimiter(
     limitFromEnv('REFRESH_RATE_LIMIT', 100)
 );
+// A broad ceiling for every API route, on top of the stricter limits above.
+export const apiLimiter = createLimiter(limitFromEnv('API_RATE_LIMIT', 600));
 export const uploadLimiter = createLimiter(
     limitFromEnv('UPLOAD_RATE_LIMIT', 60)
 );

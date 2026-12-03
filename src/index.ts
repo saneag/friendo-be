@@ -8,6 +8,7 @@ import Database from './db';
 
 import userRoutes from './routes/userRoutes';
 import postRoutes from './routes/postRoutes';
+import { apiLimiter } from './shared/rateLimiters';
 import { uploadsRoot } from './utils/uploads';
 import { getVersion } from './utils/version';
 
@@ -87,7 +88,7 @@ app.use(
 app.get('/api/version', (_req, res) => {
     res.json(getVersion());
 });
-app.use('/api/hf', userRoutes, postRoutes);
+app.use('/api/hf', apiLimiter, userRoutes, postRoutes);
 
 // Upload and body-parsing errors would otherwise reach the user as an HTML error page.
 app.use(

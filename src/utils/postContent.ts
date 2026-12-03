@@ -53,8 +53,10 @@ const unwrapAnchorsWithoutHref = (html: string) => {
 
 // Visible length of post HTML: tags are removed and each entity counts as one character.
 const visibleTextLength = (html: string) =>
-    html.replace(/<[^>]*>/g, '').replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, '_')
-        .length;
+    sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} }).replace(
+        /&(#\d+|#x[0-9a-f]+|\w+);/gi,
+        '_'
+    ).length;
 
 /**
  * Validates and sanitizes post HTML sent by a client.

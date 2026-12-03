@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 
+import { safeUploadPath } from '../utils/uploads';
+
 const signatures: Record<string, (head: Buffer) => boolean> = {
     'image/jpeg': (head) =>
         head.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])),
@@ -45,13 +47,15 @@ export function verifyImageSignature(
 
     let valid: boolean;
     try {
-        valid = signatures[file.mimetype]?.(readHead(file.path)) ?? false;
+        valid =
+            signatures[file.mimetype]?.(readHead(safeUploadPath(file.path))) ??
+            false;
     } catch {
         valid = false;
     }
 
     if (!valid) {
-        fs.rm(file.path, { force: true }, () => {
+        fs.rm(safeUploadPath(file.path), { force: true }, () => {
             res.status(400).json({
                 message: 'That file is not a valid image.',
             });
