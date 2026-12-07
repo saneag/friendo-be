@@ -1,4 +1,5 @@
 import { createTransport, type Transporter } from 'nodemailer';
+import { buildPasswordResetEmail } from './emailTemplate';
 
 let transporter: Transporter | undefined;
 
@@ -42,18 +43,18 @@ export async function sendPasswordResetEmail(
         return;
     }
 
+    const { subject, text, html } = buildPasswordResetEmail({
+        firstName,
+        link,
+        expiresInMinutes,
+        webUrl: getAppUrl(),
+    });
+
     await getTransporter().sendMail({
         from: process.env.MAIL_FROM || process.env.SMTP_USER,
         to,
-        subject: 'Reset your Friendo password',
-        text:
-            `Hi ${firstName},\n\n` +
-            `Use this link to choose a new password. It expires in ${expiresInMinutes} minutes:\n${link}\n\n` +
-            'If you did not ask for this, you can ignore this email.',
-        html:
-            `<p>Hi ${firstName},</p>` +
-            `<p>Use the button below to choose a new password. The link expires in ${expiresInMinutes} minutes.</p>` +
-            `<p><a href="${link}">Reset password</a></p>` +
-            `<p>If you did not ask for this, you can ignore this email.</p>`,
+        subject,
+        text,
+        html,
     });
 }
