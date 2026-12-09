@@ -1,8 +1,7 @@
 import type { ActionEmailInput, RenderedEmail } from '../types/email';
 
 const BRAND = '#2563eb';
-const FONT =
-    "Ysabeau, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
+const FONT = "Ysabeau, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 
 export const escapeHtml = (value: string): string =>
     value

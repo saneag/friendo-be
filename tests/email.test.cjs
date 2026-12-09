@@ -1,8 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const {
-    buildPasswordResetEmail,
-} = require('../build/utils/emailTemplate.js');
+const { buildPasswordResetEmail } = require('../build/utils/emailTemplate.js');
 
 const build = (firstName = 'Ana') =>
     buildPasswordResetEmail({
@@ -20,9 +18,7 @@ test('password reset html has button link, logo and preheader', () => {
             'href="https://friendo.example.com/reset-password?token=abc&amp;x=1"'
         )
     );
-    assert.ok(
-        html.includes('https://friendo.example.com/assets/logo_bg.png')
-    );
+    assert.ok(html.includes('https://friendo.example.com/assets/logo_bg.png'));
     assert.ok(html.includes('display:none;max-height:0'));
 });
 
